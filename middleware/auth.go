@@ -58,7 +58,11 @@ func authHelper(c *gin.Context, minRole int) {
 		writeDashboardAuthError(c, err)
 		return
 	}
-	if user.Status != common.UserStatusEnabled {
+	if user != nil {
+		copyUser := *user
+		user = &copyUser
+	}
+	if user.Status != common.UserStatusEnabled || !model.CubeRole(c.Request, user.Id, &user.Role) {
 		abortWithWebMessage(c, http.StatusUnauthorized, "AUTH_USER_DISABLED", common.NewMessage("User has been banned"))
 		return
 	}
@@ -119,7 +123,11 @@ func TryUserAuth() func(c *gin.Context) {
 				credentialKind = dashboardCredentialUnmatched
 			}
 		}
-		if credentialKind != dashboardCredentialUnmatched {
+		if user != nil {
+			copyUser := *user
+			user = &copyUser
+		}
+		if credentialKind != dashboardCredentialUnmatched && model.CubeRole(c.Request, user.Id, &user.Role) {
 			setDashboardAuthContext(c, user, identity, credentialKind == dashboardCredentialPAT)
 			if credentialKind == dashboardCredentialPAT {
 				setAccessTokenContext(c, lookup)
@@ -443,6 +451,14 @@ func TokenOrUserAuth() func(c *gin.Context) {
 				writeDashboardAuthError(c, err)
 				return
 			}
+			if user != nil {
+				copyUser := *user
+				user = &copyUser
+			}
+			if !model.CubeRole(c.Request, user.Id, &user.Role) {
+				c.AbortWithStatus(http.StatusForbidden)
+				return
+			}
 			setDashboardAuthContext(c, user, identity, false)
 			c.Next()
 			return
@@ -518,7 +534,7 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 			c.Abort()
 			return
 		}
-		if userCache.Status != common.UserStatusEnabled {
+		if userCache.Status != common.UserStatusEnabled || !model.CubeAllowed(c.Request, token.UserId) {
 			common.ApiErrorStatus(c, http.StatusForbidden, errors.New(common.TranslateMessage(c, i18n.MsgAuthUserBanned)))
 			c.Abort()
 			return
@@ -622,7 +638,7 @@ func TokenAuth() func(c *gin.Context) {
 				common.TranslateMessage(c, i18n.MsgDatabaseError))
 			return
 		}
-		userEnabled := userCache.Status == common.UserStatusEnabled
+		userEnabled := userCache.Status == common.UserStatusEnabled && model.CubeAllowed(c.Request, token.UserId)
 		if !userEnabled {
 			abortTokenAuthMessage(c, http.StatusForbidden, common.TranslateMessage(c, i18n.MsgAuthUserBanned))
 			return

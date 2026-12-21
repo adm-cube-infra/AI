@@ -31,6 +31,31 @@
         document.documentElement.classList.add(theme)
       })()
     </script>
+    <style>
+      html.cube-login #root:empty::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: 2rem;
+        height: 2rem;
+        border: 3px solid #07966933;
+        border-top-color: #079669;
+        border-radius: 50%;
+        animation: cube-spin .8s linear infinite;
+      }
+      html.cube-login.dark #root:empty { background: #101010; min-height: 100vh; }
+      @keyframes cube-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        html.cube-login #root:empty::before { animation: none; }
+      }
+    </style>
+    <script>
+      if (location.pathname === '/oauth/oidc' ||
+          (location.pathname === '/sign-in' && new URLSearchParams(location.search).get('via') === 'cube')) {
+        document.documentElement.classList.add('cube-login')
+      }
+    </script>
     <!--umami-->
     <!--Google Analytics-->
   </head>

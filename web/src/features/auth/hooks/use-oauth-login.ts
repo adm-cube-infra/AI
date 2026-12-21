@@ -141,6 +141,7 @@ export function useOAuthLogin(
         state
       )
       window.open(url, '_self')
+      return true
     } catch (error) {
       handleServerError(
         AuthOperationError.from(error, t('Failed to start OIDC login'))

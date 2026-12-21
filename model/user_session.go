@@ -18,7 +18,7 @@ const (
 	UserSessionStatusRevoking = "revoking"
 	UserSessionStatusRevoked  = "revoked"
 
-	userSessionCacheSchema      = 1
+	userSessionCacheSchema      = 2
 	userSessionListLimit        = 100
 	userSessionRevokeBatchSize  = 500
 	userSessionCleanupScanLimit = 1000
@@ -40,6 +40,7 @@ var (
 // RefreshHash values are HMAC digests supplied by the service layer; opaque
 // refresh secrets are never persisted.
 type UserSession struct {
+	CubeSession         string `json:"-" gorm:"type:char(36)"`
 	SID                 string `json:"sid" gorm:"column:sid;type:varchar(64);primaryKey"`
 	UserID              int    `json:"user_id" gorm:"column:user_id;not null;index:idx_user_sessions_user_status_expiry,priority:1;index:idx_user_sessions_user_created,priority:1"`
 	Version             int64  `json:"version" gorm:"type:bigint;not null;default:1"`
@@ -68,6 +69,7 @@ func (session *UserSession) AfterFind(_ *gorm.DB) error {
 }
 
 type userSessionCacheEntry struct {
+	CubeSession     string
 	SID             string
 	UserID          int
 	Version         int64
@@ -94,6 +96,7 @@ func (session *UserSession) cacheEntry() *userSessionCacheEntry {
 		UserAuthVersion: session.UserAuthVersion,
 		Status:          session.Status,
 		LoginMethod:     session.LoginMethod,
+		CubeSession:     session.CubeSession,
 		IP:              session.IP,
 		UserAgent:       session.UserAgent,
 		CreatedAt:       session.CreatedAt,
@@ -113,6 +116,7 @@ func (entry *userSessionCacheEntry) session() *UserSession {
 		UserAuthVersion: entry.UserAuthVersion,
 		Status:          entry.Status,
 		LoginMethod:     entry.LoginMethod,
+		CubeSession:     entry.CubeSession,
 		IP:              entry.IP,
 		UserAgent:       entry.UserAgent,
 		CreatedAt:       entry.CreatedAt,
@@ -346,7 +350,7 @@ redis.call('HSET', KEYS[1],
   'LoginMethod', ARGV[6], 'IP', ARGV[7], 'UserAgent', ARGV[8],
   'CreatedAt', ARGV[9], 'LastActiveAt', ARGV[10], 'ExpiresAt', ARGV[11],
   'RevokedAt', ARGV[12], 'RevokedReason', ARGV[13], 'CacheSchema', ARGV[14],
-  'CacheExpiresAt', ARGV[16], 'CacheMAC', ARGV[17])
+  'CacheExpiresAt', ARGV[16], 'CacheMAC', ARGV[17], 'CubeSession', ARGV[18])
 if ARGV[5] == 'active' then
   redis.call('PEXPIREAT', KEYS[1], ARGV[15])
 else
@@ -357,7 +361,7 @@ return 1`
 		entry.SID, entry.UserID, entry.Version, entry.UserAuthVersion, entry.Status,
 		entry.LoginMethod, entry.IP, entry.UserAgent, entry.CreatedAt, entry.LastActiveAt,
 		entry.ExpiresAt, entry.RevokedAt, entry.RevokedReason, entry.CacheSchema, redisExpiration,
-		entry.CacheExpiresAt, mac,
+		entry.CacheExpiresAt, mac, entry.CubeSession,
 	).Int()
 	if err != nil {
 		return err
@@ -578,6 +582,9 @@ func RevokeUserSession(userID int, sid, reason string) (bool, error) {
 	if candidate.Status != UserSessionStatusActive || candidate.RevokedAt != 0 || candidate.ExpiresAt <= now {
 		return false, nil
 	}
+	if reason == "logout" && !CubeWebSession(&candidate, "logout") {
+		return false, ErrUserSessionInactive
+	}
 	if err := writeUserSessionDenyFence(&candidate, UserSessionStatusRevoking, now, reason); err != nil {
 		return false, err
 	}
@@ -641,6 +648,9 @@ func RevokeUserSessionByRefreshHash(sid, presentedHash, reason string) (bool, er
 			hmac.Equal([]byte(session.PreviousRefreshHash), []byte(presentedHash))
 		if !validCurrent && !validPrevious {
 			return nil
+		}
+		if reason == "logout" && !CubeWebSession(&session, "logout") {
+			return ErrUserSessionInactive
 		}
 		if err := writeUserSessionDenyFence(&session, UserSessionStatusRevoking, now, reason); err != nil {
 			return err

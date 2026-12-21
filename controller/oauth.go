@@ -340,6 +340,9 @@ func handleOAuthLogin(c *gin.Context, provider oauth.Provider, oauthUser *oauth.
 	}
 
 	// 9. Setup login
+	if c.Param("provider") == "oidc" {
+		c.Set("cube_session", oauthUser.Extra["cube_session"])
+	}
 	setupLogin(user, migration, c)
 }
 

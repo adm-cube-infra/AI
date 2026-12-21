@@ -30,6 +30,10 @@ func RefreshAuth(c *gin.Context) {
 		writeAuthSessionError(c, err)
 		return
 	}
+	if !model.CubeRole(c.Request, user.Id, &user.Role) {
+		c.AbortWithStatus(http.StatusForbidden)
+		return
+	}
 	service.WriteRefreshCookie(c, bundle.RefreshToken)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,

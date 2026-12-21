@@ -16,19 +16,52 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
+import { Spinner } from '@/components/ui/spinner'
 import { useStatus } from '@/hooks/use-status'
 
 import { AuthLayout } from '../auth-layout'
 import { TermsFooter } from '../components/terms-footer'
+import { useOAuthLogin } from '../hooks/use-oauth-login'
 import { UserAuthForm } from './components/user-auth-form'
 
 export function SignIn() {
   const { t } = useTranslation()
-  const { redirect } = useSearch({ from: '/(auth)/sign-in' })
-  const { status } = useStatus()
+  const { redirect, via } = useSearch({ from: '/(auth)/sign-in' })
+  const { status, loading, error, isPlaceholderData } = useStatus()
+  const { handleOIDCLogin } = useOAuthLogin(status, '/dashboard')
+  const started = useRef(false)
+  const [failed, setFailed] = useState(false)
+  const portal = via === 'cube' && !error && !failed
+  const ready = Boolean(
+    portal && !isPlaceholderData && status?.oidc_enabled &&
+    status.oidc_client_id && status.oidc_authorization_endpoint &&
+    !status.user_agreement_enabled && !status.privacy_policy_enabled
+  )
+
+  useEffect(() => {
+    if (!ready || started.current) return
+    started.current = true
+    // Back, reload and a failed login must not restart the portal flow.
+    window.history.replaceState(window.history.state, '', '/sign-in')
+    void handleOIDCLogin().then((startedLogin) => {
+      if (!startedLogin) setFailed(true)
+    })
+  }, [ready, handleOIDCLogin])
+
+  if (portal && (loading || isPlaceholderData || ready)) {
+    return (
+      <AuthLayout>
+        <p role='status' className='flex items-center justify-center gap-3'>
+          <Spinner aria-hidden='true' className='motion-reduce:animate-none' />
+          {t('Signing you in with {{provider}}', { provider: 'Cube ID' })}
+        </p>
+      </AuthLayout>
+    )
+  }
 
   return (
     <AuthLayout>
