@@ -21,7 +21,10 @@ import { z } from 'zod'
 
 import { sanitizeAuthRedirect } from '@/features/auth/lib/auth-redirect'
 import { SignIn } from '@/features/auth/sign-in'
-import { resolveAuthentication } from '@/lib/auth-session'
+import {
+  bootstrapAuthentication,
+  resolveAuthentication,
+} from '@/lib/auth-session'
 import { useAuthStore } from '@/stores/auth-store'
 
 const searchSchema = z.object({
@@ -34,9 +37,13 @@ export const Route = createFileRoute('/(auth)/sign-in')({
   component: SignIn,
   validateSearch: searchSchema,
   beforeLoad: async ({ search }) => {
-    // 根 guard 可能因为没有会话提示而跳过了 refresh。此处必须回源确认，
-    // 否则持有有效 Refresh Cookie 的用户会被要求重新输入密码。
-    await resolveAuthentication()
+    // The Cube portal already requested SSO. Reuse an existing session when
+    // present, without refreshing an anonymous first visit before OIDC.
+    if (search.via === 'cube') {
+      await bootstrapAuthentication()
+    } else {
+      await resolveAuthentication()
+    }
 
     const { auth } = useAuthStore.getState()
 
