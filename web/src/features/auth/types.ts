@@ -145,6 +145,7 @@ export interface SystemStatus {
   github_client_id?: string
   discord_oauth?: boolean
   discord_client_id?: string
+  cube_managed_oidc?: boolean
   oidc_enabled?: boolean
   oidc_authorization_endpoint?: string
   oidc_client_id?: string

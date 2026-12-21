@@ -45,12 +45,29 @@ export function SignIn() {
   useEffect(() => {
     if (!ready || started.current) return
     started.current = true
-    // Back, reload and a failed login must not restart the portal flow.
-    window.history.replaceState(window.history.state, '', '/sign-in')
     void handleOIDCLogin().then((startedLogin) => {
       if (!startedLogin) setFailed(true)
     })
   }, [ready, handleOIDCLogin])
+
+  useEffect(() => {
+    // Clearing via while the identity provider is loading makes the router
+    // reveal the local form. Only change the history entry as the page leaves.
+    function onPageHide() {
+      if (started.current && window.location.pathname === '/sign-in') {
+        window.history.replaceState(window.history.state, '', '/sign-in')
+      }
+    }
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted && started.current) setFailed(true)
+    }
+    window.addEventListener('pageshow', onPageShow)
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      window.removeEventListener('pageshow', onPageShow)
+      window.removeEventListener('pagehide', onPageHide)
+    }
+  }, [])
 
   if (portal && (loading || isPlaceholderData || ready)) {
     return (

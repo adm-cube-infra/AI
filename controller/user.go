@@ -180,6 +180,10 @@ func setupLoginAtAuthVersion(user *model.User, expectedAuthVersion int64, c *gin
 		common.ApiError(c, err)
 		return
 	}
+	if model.CubeConfigured() && (currentUser.OidcId != "") != (loginMethodFromContext(c) == "oauth:oidc") {
+		c.AbortWithStatus(http.StatusForbidden)
+		return
+	}
 	var bundle *service.AuthBundle
 	if model.CubeConfigured() && loginMethodFromContext(c) == "oauth:oidc" {
 		bundle, err = service.CreateCubeSession(user.Id, expectedAuthVersion, c.ClientIP(), c.Request.UserAgent(), c.GetString("cube_session"))
@@ -844,6 +848,10 @@ func AdminClearUserBinding(c *gin.Context) {
 	}
 
 	bindingType := strings.ToLower(strings.TrimSpace(c.Param("binding_type")))
+	if model.CubeConfigured() && bindingType == "oidc" {
+		c.AbortWithStatus(http.StatusForbidden)
+		return
+	}
 	if bindingType == "" {
 		common.ApiErrorT(c, "Invalid parameters")
 		return

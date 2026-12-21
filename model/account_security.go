@@ -113,7 +113,7 @@ func UnbindUserOAuthForSession(identity AuthSessionIdentity, providerID int, ena
 }
 
 func UpdateUserBindColumnForSessionWithTx(tx *gorm.DB, identity AuthSessionIdentity, column, value string) error {
-	if !userBindColumns[column] || value == "" {
+	if !userBindColumns[column] || value == "" || (CubeConfigured() && column == "oidc_id") {
 		return ErrAccountBindingChanged
 	}
 	if err := ValidateAuthSessionWithTx(tx, identity); err != nil {

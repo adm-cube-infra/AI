@@ -23,3 +23,11 @@ func TestCubeSessionScope(t *testing.T) {
 	session.CubeSession = "00000000-0000-4000-8000-000000000001"
 	require.Equal(t, session.CubeSession, session.cacheEntry().session().CubeSession)
 }
+
+func TestCubeIdentityChangesRequireIAM(t *testing.T) {
+	t.Setenv("CUBE_INTERNAL_DOMAIN", "example.test")
+	for _, key := range []string{"oidc", "OIDC", " oidc "} {
+		require.ErrorIs(t, (&User{}).ClearBinding(key), ErrAccountBindingChanged)
+	}
+	require.ErrorIs(t, UpdateUserBindColumnForSessionWithTx(nil, AuthSessionIdentity{}, "oidc_id", "someone"), ErrAccountBindingChanged)
+}

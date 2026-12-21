@@ -52,6 +52,10 @@ func GenerateOAuthCode(c *gin.Context) {
 	request.Provider = strings.TrimSpace(request.Provider)
 	request.Intent = strings.TrimSpace(request.Intent)
 	request.Aff = strings.TrimSpace(request.Aff)
+	if model.CubeConfigured() && request.Intent == model.AuthFlowIntentBind && strings.EqualFold(request.Provider, "oidc") {
+		c.AbortWithStatus(http.StatusForbidden)
+		return
+	}
 	if oauth.GetProvider(request.Provider) == nil ||
 		(request.Intent != model.AuthFlowIntentLogin && request.Intent != model.AuthFlowIntentBind && request.Intent != model.AuthFlowIntentVerify) ||
 		len(request.Aff) > 32 ||
