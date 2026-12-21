@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Session limit reached. Sign out of an unused session, then try again.": "Đã đạt giới hạn phiên. Hãy đăng xuất một phiên không dùng rồi thử lại.",
+    "Manage Cube ID service sessions": "Quản lý phiên Cube ID",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

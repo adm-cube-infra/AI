@@ -48,7 +48,10 @@ import type { LoginResponse } from '@/features/auth/types'
 import { api } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
-import { getServerErrorMessageKey } from '@/lib/server-error-message'
+import {
+  getServerErrorMessageKey,
+  getServerErrorSources,
+} from '@/lib/server-error-message'
 
 type OAuthRequestConfig = AxiosRequestConfig & {
   skipBusinessError?: boolean
@@ -203,6 +206,19 @@ function OAuthCallback() {
       return
     }
 
+    const limitReached = (value: unknown) => {
+      if (
+        provider !== 'oidc' ||
+        !getServerErrorSources(value).some(
+          (source) => source.code === 'AUTH_SESSION_LIMIT'
+        )
+      ) {
+        return false
+      }
+      safeNavigate('/sign-in?reason=session-limit', '/sign-in')
+      return true
+    }
+
     const loginKey = `${provider}:${state}:${code}`
     if (completedLogin.current === loginKey) return
     let active = true
@@ -238,6 +254,7 @@ function OAuthCallback() {
           }
           return
         }
+        if (limitReached(response.data)) return
         const messageKey = getServerErrorMessageKey(response.data)
         handleServerError(
           response.data,
@@ -247,6 +264,7 @@ function OAuthCallback() {
         )
       } catch (error: unknown) {
         if (!active) return
+        if (limitReached(error)) return
         handleServerError(
           AuthOperationError.from(error, i18next.t('OAuth failed'))
         )

@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Session limit reached. Sign out of an unused session, then try again.": "Достигнут лимит сеансов. Завершите ненужный сеанс и повторите попытку.",
+    "Manage Cube ID service sessions": "Управление сеансами Cube ID",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

@@ -16,8 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useRef, useState } from 'react'
 import { Link, useSearch } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Spinner } from '@/components/ui/spinner'
@@ -30,16 +30,30 @@ import { UserAuthForm } from './components/user-auth-form'
 
 export function SignIn() {
   const { t } = useTranslation()
-  const { redirect, via } = useSearch({ from: '/(auth)/sign-in' })
+  const { redirect, via, reason } = useSearch({ from: '/(auth)/sign-in' })
   const { status, loading, error, isPlaceholderData } = useStatus()
   const { handleOIDCLogin } = useOAuthLogin(status, '/dashboard')
   const started = useRef(false)
   const [failed, setFailed] = useState(false)
-  const portal = via === 'cube' && !error && !failed
+  const limited = reason === 'session-limit'
+  const issuer = status?.oidc_authorization_endpoint
+  const sessions =
+    limited &&
+    status?.cube_managed_oidc &&
+    issuer &&
+    URL.canParse(issuer) &&
+    new URL(issuer).protocol === 'https:'
+      ? new URL('/cube-sessions/?me#web', issuer).href
+      : null
+  const portal = !limited && via === 'cube' && !error && !failed
   const ready = Boolean(
-    portal && !isPlaceholderData && status?.oidc_enabled &&
-    status.oidc_client_id && status.oidc_authorization_endpoint &&
-    !status.user_agreement_enabled && !status.privacy_policy_enabled
+    portal &&
+    !isPlaceholderData &&
+    status?.oidc_enabled &&
+    status.oidc_client_id &&
+    status.oidc_authorization_endpoint &&
+    !status.user_agreement_enabled &&
+    !status.privacy_policy_enabled
   )
 
   useEffect(() => {
@@ -102,6 +116,23 @@ export function SignIn() {
             )}
         </div>
 
+        {limited && (
+          <div role='alert' className='bg-muted rounded-lg p-4 text-sm'>
+            {t(
+              'Session limit reached. Sign out of an unused session, then try again.'
+            )}
+            {sessions && (
+              <a
+                className='mt-2 block underline'
+                href={sessions}
+                target='_blank'
+                rel='noopener noreferrer'
+              >
+                {t('Manage Cube ID service sessions')}
+              </a>
+            )}
+          </div>
+        )}
         <UserAuthForm redirectTo={redirect} />
 
         <TermsFooter

@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Session limit reached. Sign out of an unused session, then try again.": "登入工作階段已達上限。請登出一個不用的工作階段再試。",
+    "Manage Cube ID service sessions": "管理 Cube ID 服務工作階段",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

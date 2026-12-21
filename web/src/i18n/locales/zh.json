@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Session limit reached. Sign out of an unused session, then try again.": "登录会话已达上限。请退出一个不用的会话，再重新登录。",
+    "Manage Cube ID service sessions": "管理 Cube ID 服务会话",
     "360": "360",
     "1000": "1000",
     "10000": "10000",
