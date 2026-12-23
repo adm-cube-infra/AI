@@ -53,9 +53,9 @@ func (p *OIDCProvider) IsEnabled() bool {
 // CubeOrigins selects a configured browser entry only. Token and userinfo
 // stay on the private issuer even when the browser uses the external domain.
 func CubeOrigins(host string) (string, string) {
-	for _, key := range []string{"CUBE_INTERNAL_DOMAIN", "CUBE_EXTERNAL_DOMAIN"} {
-		domain := os.Getenv(key)
-		if domain != "" && host == "ai"+os.Getenv("CUBE_HOST_SUFFIX")+"."+domain {
+	for _, side := range []string{"INTERNAL", "EXTERNAL"} {
+		domain := os.Getenv("CUBE_" + side + "_DOMAIN")
+		if domain != "" && host == common.GetEnvOrDefaultString("CUBE_"+side+"_HOST", "ai"+os.Getenv("CUBE_HOST_SUFFIX")+"."+domain) {
 			return "https://" + host, "https://id" + os.Getenv("CUBE_HOST_SUFFIX") + "." + domain + "/application/o/authorize/"
 		}
 	}

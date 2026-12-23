@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -33,6 +34,15 @@ func CubeAllowed(r *http.Request, id int) bool {
 	return CubeRole(r, id, nil)
 }
 func CubeRole(r *http.Request, id int, role *int) bool {
+	return cubeRole(r, id, role, nil)
+}
+
+// CubeTokenAllowed checks the local replica's revocation cutoff for bound users.
+func CubeTokenAllowed(r *http.Request, token *Token) bool {
+	return token != nil && cubeRole(r, token.UserId, nil, &token.CreatedTime)
+}
+
+func cubeRole(r *http.Request, id int, role *int, issued *int64) bool {
 	if !CubeConfigured() {
 		return id > 0
 	}
@@ -48,10 +58,10 @@ func CubeRole(r *http.Request, id int, role *int) bool {
 		return false
 	}
 	path := "/ai/"
-	if d := os.Getenv("CUBE_EXTERNAL_DOMAIN"); d != "" && r.Host == "ai"+os.Getenv("CUBE_HOST_SUFFIX")+"."+d {
+	if d := os.Getenv("CUBE_EXTERNAL_DOMAIN"); d != "" && r.Host == common.GetEnvOrDefaultString("CUBE_EXTERNAL_HOST","ai"+os.Getenv("CUBE_HOST_SUFFIX")+"."+d) {
 		path = "/ai/external/"
 	}
-	effective, err := lookupCubeRole(ctx, path, u.OidcId)
+	effective, err := lookupCubeCredential(ctx, path, u.OidcId, issued)
 	if err != nil || effective == 0 {
 		return false
 	}
@@ -69,6 +79,9 @@ func CubeDirectoryRole(ctx context.Context, u *User) (int, error) {
 	return lookupCubeRole(ctx, "/ai/", u.OidcId)
 }
 func lookupCubeRole(ctx context.Context, path, subject string) (int, error) {
+	return lookupCubeCredential(ctx, path, subject, nil)
+}
+func lookupCubeCredential(ctx context.Context, path, subject string, issued *int64) (int, error) {
 	if !cubeSubject.MatchString(subject) {
 		return 0, nil
 	}
@@ -81,6 +94,12 @@ func lookupCubeRole(ctx context.Context, path, subject string) (int, error) {
 		return 0, err
 	}
 	defer res.Body.Close()
+	if issued != nil && (res.StatusCode == 200 || res.StatusCode == 201) {
+		cutoff, err := strconv.ParseInt(res.Header.Get("X-Cube-Revoked-Through"), 10, 64)
+		if err != nil || cutoff < 0 || *issued <= cutoff {
+			return 0, nil
+		}
+	}
 	switch res.StatusCode {
 	case 403:
 		return 0, nil

@@ -8,6 +8,8 @@ environment:
   CUBE_V1_ONLY_RATE_LIMIT: true
   # CUBE_INTERNAL_DOMAIN: internal.example.org
   # CUBE_EXTERNAL_DOMAIN: external.example.org
+  # CUBE_INTERNAL_HOST: ai1.internal.example.org
+  # CUBE_EXTERNAL_HOST: ai1.external.example.org
   # CUBE_HOST_SUFFIX: "-test"
   # CUBE_STATUS_SOCKET: /cube/status.sock
   # CUBE_SLO_SOCKET: /cube/slo.sock

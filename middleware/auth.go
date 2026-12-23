@@ -534,7 +534,7 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 			c.Abort()
 			return
 		}
-		if userCache.Status != common.UserStatusEnabled || !model.CubeAllowed(c.Request, token.UserId) {
+		if userCache.Status != common.UserStatusEnabled || !model.CubeTokenAllowed(c.Request, token) {
 			common.ApiErrorStatus(c, http.StatusForbidden, errors.New(common.TranslateMessage(c, i18n.MsgAuthUserBanned)))
 			c.Abort()
 			return
@@ -638,7 +638,7 @@ func TokenAuth() func(c *gin.Context) {
 				common.TranslateMessage(c, i18n.MsgDatabaseError))
 			return
 		}
-		userEnabled := userCache.Status == common.UserStatusEnabled && model.CubeAllowed(c.Request, token.UserId)
+		userEnabled := userCache.Status == common.UserStatusEnabled && model.CubeTokenAllowed(c.Request, token)
 		if !userEnabled {
 			abortTokenAuthMessage(c, http.StatusForbidden, common.TranslateMessage(c, i18n.MsgAuthUserBanned))
 			return
