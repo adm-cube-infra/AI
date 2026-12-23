@@ -543,3 +543,7 @@ func AdminDeleteUserSubscription(c *gin.Context) {
 	}
 	subscriptionChangeSuccess(c, msg)
 }
+
+func AdminSubscriptionCompliance(c *gin.Context) {
+	common.ApiSuccess(c, operation_setting.IsPaymentComplianceConfirmed())
+}

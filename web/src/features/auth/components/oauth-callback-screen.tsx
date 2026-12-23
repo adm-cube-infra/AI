@@ -72,6 +72,17 @@ export function OAuthCallbackScreen({
     )
   }, [provider])
 
+  if (provider === 'oidc' && mode === 'login') {
+    return (
+      <AuthLayout>
+        <p role='status' className='flex items-center justify-center gap-3'>
+          <Loader2 aria-hidden='true' className='size-5 motion-safe:animate-spin' />
+          {t('Signing you in with {{provider}}', { provider: 'Cube ID' })}
+        </p>
+      </AuthLayout>
+    )
+  }
+
   const providerLabel = t(label)
   let headline = t('Signing you in with {{provider}}', {
     provider: providerLabel,

@@ -81,6 +81,7 @@ interface BindingItem {
 interface StatusInfo {
   github_oauth?: boolean
   discord_oauth?: boolean
+  cube_managed_oidc?: boolean
   oidc_enabled?: boolean
   wechat_login?: boolean
   telegram_oauth?: boolean
@@ -218,6 +219,7 @@ export function UserBindingDialog(props: Props) {
     const status = statusInfo as StatusInfo | undefined
 
     for (const field of BUILTIN_BINDINGS) {
+      if (field.key === 'oidc' && status?.cube_managed_oidc) continue
       const value = user
         ? String((user as Record<string, unknown>)[field.field] || '')
         : ''

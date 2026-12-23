@@ -60,7 +60,13 @@ func CreateLoginSessionAtAuthVersion(userID int, expectedAuthVersion int64, logi
 	return createLoginSession(userID, expectedAuthVersion, loginMethod, ip, userAgent)
 }
 
-func createLoginSession(userID int, expectedAuthVersion int64, loginMethod, ip, userAgent string) (*AuthBundle, error) {
+func CreateCubeSession(userID int, version int64, ip, ua, sid string) (*AuthBundle, error) {
+	if version <= 0 || sid == "" {
+		return nil, ErrLoginSessionInvalid
+	}
+	return createLoginSession(userID, version, "oauth:oidc", ip, ua, sid)
+}
+func createLoginSession(userID int, expectedAuthVersion int64, loginMethod, ip, userAgent string, cube ...string) (*AuthBundle, error) {
 	user, err := model.GetUserCache(userID)
 	if err != nil {
 		return nil, err
@@ -76,19 +82,34 @@ func createLoginSession(userID int, expectedAuthVersion int64, loginMethod, ip, 
 	if err != nil {
 		return nil, err
 	}
+	if activeCount >= int64(common.UserSessionActiveLimit) && loginMethod == "oauth:oidc" {
+		model.SweepCubeSessions(userID)
+		activeCount, err = model.CountActiveUserSessions(userID, now)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if activeCount >= int64(common.UserSessionActiveLimit) {
 		return nil, model.ErrUserSessionLimit
 	}
-	issuanceCount, err := model.CountUserSessionsCreatedSince(userID, now-common.UserSessionIssuanceWindowSeconds)
-	if err != nil {
-		return nil, err
-	}
-	if issuanceCount >= int64(common.UserSessionIssuanceLimit) {
-		return nil, model.ErrUserSessionIssuanceLimit
+	if !common.CubeV1OnlyRateLimit {
+		issuanceCount, err := model.CountUserSessionsCreatedSince(userID, now-common.UserSessionIssuanceWindowSeconds)
+		if err != nil {
+			return nil, err
+		}
+		if issuanceCount >= int64(common.UserSessionIssuanceLimit) {
+			return nil, model.ErrUserSessionIssuanceLimit
+		}
 	}
 	session, refreshSecret, err := newLoginSession(userID, user.AuthVersion, loginMethod, ip, userAgent)
 	if err != nil {
 		return nil, err
+	}
+	if len(cube) == 1 {
+		session.CubeSession = cube[0]
+	}
+	if !model.CubeWebSession(session, "check") {
+		return nil, ErrLoginSessionRevoked
 	}
 	if err := model.CreateUserSession(session); err != nil {
 		return nil, err
@@ -144,6 +165,9 @@ func ValidateLoginSession(identity AuthIdentity) (*model.UserSession, *model.Use
 		return nil, nil, err
 	}
 	if user.Status != common.UserStatusEnabled || user.AuthVersion != identity.UserAuthVersion {
+		return nil, nil, ErrLoginSessionRevoked
+	}
+	if !model.CubeWebSession(session, "check") {
 		return nil, nil, ErrLoginSessionRevoked
 	}
 	return session, user, nil
@@ -260,6 +284,9 @@ func RefreshLoginSession(rawRefreshToken, expectedSID, ip, userAgent string) (*A
 	if userCache.Status != common.UserStatusEnabled || userCache.AuthVersion != session.UserAuthVersion ||
 		currentUser.Status != common.UserStatusEnabled || currentUser.AuthVersion != session.UserAuthVersion {
 		_, _ = model.RevokeUserSession(session.UserID, session.SID, "user_security_changed")
+		return nil, nil, ErrLoginSessionRevoked
+	}
+	if !model.CubeWebSession(session, "check") {
 		return nil, nil, ErrLoginSessionRevoked
 	}
 	nextSecret := deriveNextRefreshSecret(sid, secret)

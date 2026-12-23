@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -33,6 +34,7 @@ type oidcOAuthResponse struct {
 }
 
 type oidcUser struct {
+	CubeSession       string `json:"cube_session"`
 	OpenID            string `json:"sub"`
 	Email             string `json:"email"`
 	Name              string `json:"name"`
@@ -48,13 +50,26 @@ func (p *OIDCProvider) IsEnabled() bool {
 	return system_setting.GetOIDCSettings().Enabled
 }
 
+// CubeOrigins selects a configured browser entry only. Token and userinfo
+// stay on the private issuer even when the browser uses the external domain.
+func CubeOrigins(host string) (string, string) {
+	for _, key := range []string{"CUBE_INTERNAL_DOMAIN", "CUBE_EXTERNAL_DOMAIN"} {
+		domain := os.Getenv(key)
+		if domain != "" && host == "ai"+os.Getenv("CUBE_HOST_SUFFIX")+"."+domain {
+			return "https://" + host, "https://id" + os.Getenv("CUBE_HOST_SUFFIX") + "." + domain + "/application/o/authorize/"
+		}
+	}
+	return system_setting.ServerAddress, system_setting.GetOIDCSettings().AuthorizationEndpoint
+}
+
 func (p *OIDCProvider) ExchangeToken(ctx context.Context, code string, c *gin.Context) (*OAuthToken, error) {
 	if code == "" {
 		return nil, NewOAuthError(common.NewMessage(msgInvalidCode))
 	}
 
 	settings := system_setting.GetOIDCSettings()
-	redirectUri := fmt.Sprintf("%s/oauth/oidc", system_setting.ServerAddress)
+	site, _ := CubeOrigins(c.Request.Host)
+	redirectUri := fmt.Sprintf("%s/oauth/oidc", site)
 	values := url.Values{}
 	values.Set("client_id", settings.ClientId)
 	values.Set("client_secret", settings.ClientSecret)
@@ -62,7 +77,7 @@ func (p *OIDCProvider) ExchangeToken(ctx context.Context, code string, c *gin.Co
 	values.Set("grant_type", "authorization_code")
 	values.Set("redirect_uri", redirectUri)
 
-	logger.LogDebug(ctx, "[OAuth-OIDC] ExchangeToken: token_endpoint=%s, redirect_uri=%s", settings.TokenEndpoint, redirectUri)
+	logger.LogDebug(ctx, "[OAuth-OIDC] ExchangeToken: redirect_uri=%s", redirectUri)
 
 	req, err := http.NewRequestWithContext(ctx, "POST", settings.TokenEndpoint, strings.NewReader(values.Encode()))
 	if err != nil {
@@ -151,6 +166,7 @@ func (p *OIDCProvider) GetUserInfo(ctx context.Context, token *OAuthToken) (*OAu
 
 	return &OAuthUser{
 		ProviderUserID: oidcUser.OpenID,
+		Extra:          map[string]any{"cube_session": oidcUser.CubeSession},
 		Username:       oidcUser.PreferredUsername,
 		DisplayName:    oidcUser.Name,
 		Email:          oidcUser.Email,

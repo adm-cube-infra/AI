@@ -171,7 +171,7 @@ func setupLogin(user *model.User, migration *service.LegacyGitHubMigration, c *g
 }
 
 func setupLoginAtAuthVersion(user *model.User, expectedAuthVersion int64, c *gin.Context) {
-	if user == nil || user.Id <= 0 || user.Status != common.UserStatusEnabled {
+	if user == nil || user.Id <= 0 || user.Status != common.UserStatusEnabled || !model.CubeAllowed(c.Request, user.Id) {
 		common.ApiErrorT(c, "User has been banned")
 		return
 	}
@@ -180,8 +180,14 @@ func setupLoginAtAuthVersion(user *model.User, expectedAuthVersion int64, c *gin
 		common.ApiError(c, err)
 		return
 	}
+	if model.CubeConfigured() && (currentUser.OidcId != "") != (loginMethodFromContext(c) == "oauth:oidc") {
+		c.AbortWithStatus(http.StatusForbidden)
+		return
+	}
 	var bundle *service.AuthBundle
-	if expectedAuthVersion > 0 {
+	if model.CubeConfigured() && loginMethodFromContext(c) == "oauth:oidc" {
+		bundle, err = service.CreateCubeSession(user.Id, expectedAuthVersion, c.ClientIP(), c.Request.UserAgent(), c.GetString("cube_session"))
+	} else if expectedAuthVersion > 0 {
 		bundle, err = service.CreateLoginSessionAtAuthVersion(
 			user.Id,
 			expectedAuthVersion,
@@ -207,6 +213,10 @@ func setupLoginAtAuthVersion(user *model.User, expectedAuthVersion int64, c *gin
 func writeLoginResponse(c *gin.Context, user *model.User, bundle *service.AuthBundle) {
 	c.Set("login_method", bundle.Session.LoginMethod)
 	model.UpdateUserLastLoginAt(user.Id)
+	if !model.CubeRole(c.Request, user.Id, &user.Role) {
+		c.AbortWithStatus(http.StatusForbidden)
+		return
+	}
 	service.WriteRefreshCookie(c, bundle.RefreshToken)
 	setAuthNoStore(c)
 	recordLoginAudit(user, c)
@@ -355,10 +365,75 @@ func Register(c *gin.Context) {
 	return
 }
 
+// Only mutate response copies. Never persist directory roles to local accounts.
+func directoryRoles(c *gin.Context, users []*model.User) error {
+	var wg sync.WaitGroup
+	var once sync.Once
+	var failure error
+	limit := make(chan struct{}, 4)
+	for _, u := range users {
+		if u.OidcId == "" {
+			continue
+		}
+		limit <- struct{}{}
+		wg.Add(1)
+		go func(u *model.User) {
+			defer wg.Done()
+			defer func() { <-limit }()
+			role, err := model.CubeDirectoryRole(c.Request.Context(), u)
+			if err != nil {
+				once.Do(func() { failure = err })
+				return
+			}
+			u.Role = role
+		}(u)
+	}
+	wg.Wait()
+	return failure
+}
+
+func directorySearch(c *gin.Context, keyword, group string, role, status *int, start, size int, order model.UserSortOptions) ([]*model.User, int64, error) {
+	if role == nil {
+		users, total, err := model.SearchUsers(keyword, group, nil, status, start, size, order)
+		if err == nil {
+			err = directoryRoles(c, users)
+		}
+		return users, total, err
+	}
+	matches := make([]*model.User, 0, size)
+	total := 0
+	for offset := 0; ; {
+		rows, count, err := model.SearchUsers(keyword, group, nil, status, offset, 100, order)
+		if err != nil {
+			return nil, 0, err
+		}
+		if err = directoryRoles(c, rows); err != nil {
+			return nil, 0, err
+		}
+		for _, u := range rows {
+			if u.Role != *role {
+				continue
+			}
+			if total >= start && len(matches) < size {
+				matches = append(matches, u)
+			}
+			total++
+		}
+		offset += len(rows)
+		if len(rows) == 0 || int64(offset) >= count {
+			break
+		}
+	}
+	return matches, int64(total), nil
+}
+
 func GetAllUsers(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
 	sortOptions := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
 	users, total, err := model.GetAllUsers(pageInfo, sortOptions)
+	if err == nil {
+		err = directoryRoles(c, users)
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -388,7 +463,7 @@ func SearchUsers(c *gin.Context) {
 	}
 	pageInfo := common.GetPageQuery(c)
 	sortOptions := model.NewUserSortOptions(c.Query("sort_by"), c.Query("sort_order"))
-	users, total, err := model.SearchUsers(keyword, group, role, status, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), sortOptions)
+	users, total, err := directorySearch(c, keyword, group, role, status, pageInfo.GetStartIdx(), pageInfo.GetPageSize(), sortOptions)
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -416,10 +491,16 @@ func GetUser(c *gin.Context) {
 		return
 	}
 	myRole := c.GetInt("role")
-	if !canManageTargetRole(myRole, user.Role) {
+	effective, lookupErr := model.CubeDirectoryRole(c.Request.Context(), user)
+	if lookupErr != nil {
+		common.ApiError(c, lookupErr)
+		return
+	}
+	if !canManageTargetRole(myRole, max(effective, user.Role)) {
 		common.ApiErrorT(c, "No permission to access users of same or higher level")
 		return
 	}
+	user.Role = effective
 	user.AdminPermissions = authz.Capabilities(user.Id, user.Role)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
@@ -492,6 +573,7 @@ func GetSelf(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	user.Role = userRole
 	responseData := buildSelfUserData(user)
 	// The authenticated role is loaded from GetUserCache. It should equal the
 	// row role, but use it for capabilities so GetSelf and login/refresh remain
@@ -690,13 +772,18 @@ func UpdateUser(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	if updatedUser.Role != common.RoleGuestUser && updatedUser.Role != originUser.Role {
+	effective, lookupErr := model.CubeDirectoryRole(c.Request.Context(), originUser)
+	if lookupErr != nil {
+		common.ApiError(c, lookupErr)
+		return
+	}
+	if updatedUser.Role != common.RoleGuestUser && updatedUser.Role != effective {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
 	updatedUser.Role = originUser.Role
 	myRole := c.GetInt("role")
-	if !canManageTargetRole(myRole, originUser.Role) {
+	if !canManageTargetRole(myRole, max(effective, originUser.Role)) {
 		common.ApiErrorT(c, "No permission to update users of same or higher permission level")
 		return
 	}
@@ -761,6 +848,10 @@ func AdminClearUserBinding(c *gin.Context) {
 	}
 
 	bindingType := strings.ToLower(strings.TrimSpace(c.Param("binding_type")))
+	if model.CubeConfigured() && bindingType == "oidc" {
+		c.AbortWithStatus(http.StatusForbidden)
+		return
+	}
 	if bindingType == "" {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
@@ -773,7 +864,12 @@ func AdminClearUserBinding(c *gin.Context) {
 	}
 
 	myRole := c.GetInt("role")
-	if !canManageTargetRole(myRole, user.Role) {
+	effective, lookupErr := model.CubeDirectoryRole(c.Request.Context(), user)
+	if lookupErr != nil {
+		common.ApiError(c, lookupErr)
+		return
+	}
+	if !canManageTargetRole(myRole, max(effective, user.Role)) {
 		common.ApiErrorT(c, "No permission to access users of same or higher level")
 		return
 	}
@@ -958,7 +1054,12 @@ func DeleteUser(c *gin.Context) {
 		return
 	}
 	myRole := c.GetInt("role")
-	if myRole <= originUser.Role {
+	effective, lookupErr := model.CubeDirectoryRole(c.Request.Context(), originUser)
+	if lookupErr != nil {
+		common.ApiError(c, lookupErr)
+		return
+	}
+	if myRole <= max(effective, originUser.Role) {
 		common.ApiErrorT(c, "No permission to update users of same or higher permission level")
 		return
 	}
@@ -1133,21 +1234,30 @@ func ManageUser(c *gin.Context) {
 		return
 	}
 	myRole := c.GetInt("role")
-	if !canManageTargetRole(myRole, user.Role) {
+	effective, lookupErr := model.CubeDirectoryRole(c.Request.Context(), &user)
+	if lookupErr != nil {
+		common.ApiError(c, lookupErr)
+		return
+	}
+	if !canManageTargetRole(myRole, max(effective, user.Role)) {
 		common.ApiErrorT(c, "No permission to update users of same or higher permission level")
+		return
+	}
+	if user.OidcId != "" && (req.Action == "promote" || req.Action == "demote") {
+		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
 	switch req.Action {
 	case "disable":
 		user.Status = common.UserStatusDisabled
-		if user.Role == common.RoleRootUser {
+		if max(effective, user.Role) == common.RoleRootUser {
 			common.ApiErrorT(c, "Cannot disable super administrator user")
 			return
 		}
 	case "enable":
 		user.Status = common.UserStatusEnabled
 	case "delete":
-		if user.Role == common.RoleRootUser {
+		if max(effective, user.Role) == common.RoleRootUser {
 			common.ApiErrorT(c, "Cannot delete super administrator account")
 			return
 		}
@@ -1248,6 +1358,9 @@ func ManageUser(c *gin.Context) {
 		"id":                  user.Id,
 		"verification_method": authorization.Method,
 	})
+	if user.OidcId != "" {
+		user.Role = effective
+	}
 	clearUser := model.User{
 		Role:   user.Role,
 		Status: user.Status,

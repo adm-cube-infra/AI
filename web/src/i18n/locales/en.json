@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Session limit reached. Sign out of an unused session, then try again.": "Session limit reached. Sign out of an unused session, then try again.",
+    "Manage Cube ID service sessions": "Manage Cube ID service sessions",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

@@ -27,6 +27,7 @@ func StartAuthArtifactCleanup() {
 }
 
 func cleanupAuthArtifacts() {
+	model.SweepCubeSessions(0)
 	now := time.Now()
 	count, err := model.CountUserSessionsCreatedSince(0, now.Add(-time.Hour).Unix())
 	if err != nil {

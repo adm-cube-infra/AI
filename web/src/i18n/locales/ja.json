@@ -1,5 +1,7 @@
 {
   "translation": {
+    "Session limit reached. Sign out of an unused session, then try again.": "セッション数が上限に達しました。不要なセッションを終了して再試行してください。",
+    "Manage Cube ID service sessions": "Cube ID のセッションを管理",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

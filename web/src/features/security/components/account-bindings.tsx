@@ -284,7 +284,7 @@ export function AccountBindings({ profile, onUpdate }: AccountBindingsProps) {
         | string
         | undefined,
       isBound: Boolean((profile as unknown as Record<string, unknown>).oidc_id),
-      isEnabled: status?.oidc_enabled || false,
+      isEnabled: Boolean(status?.oidc_enabled && !status.cube_managed_oidc),
       onBind: () => void startOAuthBinding('oidc'),
     },
     {

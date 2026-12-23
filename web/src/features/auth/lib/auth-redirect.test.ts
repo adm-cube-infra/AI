@@ -20,7 +20,11 @@ import { describe, expect, test } from 'vitest'
 
 import type { AuthUser } from '@/stores/auth-store'
 
-import { getSavedLanguage, sanitizeAuthRedirect } from './auth-redirect'
+import {
+  getSavedLanguage,
+  sanitizeAuthRedirect,
+  shouldRedirectCubeSignup,
+} from './auth-redirect'
 
 const origin = 'https://dashboard.example.com'
 
@@ -88,4 +92,17 @@ describe('saved authentication language', () => {
       undefined
     )
   })
+})
+
+test('redirects signup only for Cube ID with local registration closed', () => {
+  const cube = { cube_managed_oidc: true, register_enabled: true }
+  expect(
+    shouldRedirectCubeSignup({ ...cube, password_register_enabled: false })
+  ).toBe(true)
+  expect(
+    shouldRedirectCubeSignup({ ...cube, password_register_enabled: true })
+  ).toBe(false)
+  expect(
+    shouldRedirectCubeSignup({ password_register_enabled: false })
+  ).toBeFalsy()
 })

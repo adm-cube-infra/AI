@@ -909,6 +909,9 @@ func (user *User) EditWithTx(tx *gorm.DB, updatePassword bool) error {
 }
 
 func (user *User) ClearBinding(bindingType string) error {
+	if CubeConfigured() && strings.EqualFold(strings.TrimSpace(bindingType), "oidc") {
+		return ErrAccountBindingChanged
+	}
 	if user.Id == 0 {
 		return errors.New("user id is empty")
 	}
@@ -1080,7 +1083,7 @@ func (user *User) ValidateAndFill() (err error) {
 		}
 		return fmt.Errorf("%w: %v", ErrDatabase, err)
 	}
-	if user.Password == "" {
+	if user.Password == "" || (CubeConfigured() && user.OidcId != "") {
 		return ErrInvalidCredentials
 	}
 	okay := common.ValidatePasswordAndHash(password, user.Password)
