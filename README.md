@@ -1,3 +1,11 @@
+# Cube AI
+
+Cube AI 基于 [QuantumNous/new-api](https://github.com/QuantumNous/new-api)，为课题组提供统一的模型访问入口。成员从 [Cube Portal](https://github.com/adm-cube-infra/Portal) 进入控制台后，可以创建 API 密钥、查看调用记录和用量。
+
+- **身份与权限**　通过 [Cube ID](https://github.com/adm-cube-infra/SSO) 登录，按门户授权区分普通用户、管理员和超级管理员。已关联账号由 IAM 统一管理。
+- **模型限流**　示例配置按用户统计 `/v1/` 模型调用，每人每分钟 600 次。同一用户的多个密钥共享额度，浏览管理页面不占用这项额度。
+- **部署配置**　将 `config.example.yaml` 复制为 `config.yaml`，填写服务地址、OIDC 和密钥文件路径。后台已保存的对应设置优先于 YAML 初始值。
+
 [Cube AI configuration](docs/cube-config.md) · [config.example.yaml](config.example.yaml)
 
 <div align="center">
