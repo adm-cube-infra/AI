@@ -22,16 +22,20 @@ import { useTranslation } from 'react-i18next'
 import { useStatus } from '@/hooks/use-status'
 
 import { AuthLayout } from '../auth-layout'
+import { shouldRedirectCubeSignup } from '../lib/auth-redirect'
 import { ForgotPasswordForm } from './components/forgot-password-form'
 
 export function ForgotPassword() {
   const { t } = useTranslation()
-  const { status } = useStatus()
+  const { status, isPlaceholderData } = useStatus()
   const passwordLoginEnabled =
     status?.password_login_enabled ??
     status?.data?.password_login_enabled ??
     true
   const showSignUp =
+    status &&
+    !isPlaceholderData &&
+    !shouldRedirectCubeSignup(status) &&
     passwordLoginEnabled &&
     !status?.self_use_mode_enabled &&
     (status?.register_enabled ?? status?.data?.register_enabled ?? true)

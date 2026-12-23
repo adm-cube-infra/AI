@@ -16,18 +16,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link } from '@tanstack/react-router'
+import { Link, Navigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { useStatus } from '@/hooks/use-status'
 
 import { AuthLayout } from '../auth-layout'
 import { TermsFooter } from '../components/terms-footer'
+import { shouldRedirectCubeSignup } from '../lib/auth-redirect'
 import { SignUpForm } from './components/sign-up-form'
 
 export function SignUp() {
   const { t } = useTranslation()
-  const { status } = useStatus()
+  const { status, loading, isPlaceholderData } = useStatus()
+
+  if (loading || isPlaceholderData) return null
+  if (shouldRedirectCubeSignup(status))
+    return <Navigate to='/sign-in' replace />
 
   return (
     <AuthLayout>

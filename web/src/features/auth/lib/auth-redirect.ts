@@ -1,3 +1,5 @@
+import type { AuthUser } from '@/stores/auth-store'
+
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -16,7 +18,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type { AuthUser } from '@/stores/auth-store'
+import type { SystemStatus } from '../types'
 
 const allowedRedirectProtocols = new Set(['http:', 'https:'])
 
@@ -77,4 +79,9 @@ export function sanitizeAuthRedirect(
   }
 
   return `${redirectURL.pathname}${redirectURL.search}${redirectURL.hash}`
+}
+
+// Cube ID provisions users on first sign-in even when local signup is disabled.
+export function shouldRedirectCubeSignup(status: SystemStatus | null) {
+  return status?.cube_managed_oidc && status.password_register_enabled === false
 }
