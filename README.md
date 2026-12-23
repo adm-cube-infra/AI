@@ -1,3 +1,5 @@
+[Cube AI configuration](docs/cube-config.md) · [config.example.yaml](config.example.yaml)
+
 <div align="center">
 
 ![new-api](/web/public/logo.png)

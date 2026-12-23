@@ -16,9 +16,9 @@ var cubeSubject = regexp.MustCompile("^[a-f0-9-]{36}$")
 var cubeHTTP = &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
 	DialContext: func(ctx context.Context, _, addr string) (net.Conn, error) {
 		if addr == "slo:80" {
-			return (&net.Dialer{}).DialContext(ctx, "unix", "/cube/slo.sock")
+			return (&net.Dialer{}).DialContext(ctx, "unix", common.GetEnvOrDefaultString("CUBE_SLO_SOCKET", "/cube/slo.sock"))
 		}
-		return (&net.Dialer{}).DialContext(ctx, "unix", "/cube/status.sock")
+		return (&net.Dialer{}).DialContext(ctx, "unix", common.GetEnvOrDefaultString("CUBE_STATUS_SOCKET", "/cube/status.sock"))
 	},
 }}
 

@@ -327,6 +327,9 @@ func InitResources() error {
 	}
 
 	// 加载环境变量
+	if err := loadCubeConfig(os.Getenv("CUBE_CONFIG")); err != nil {
+		return err
+	}
 	common.InitEnv()
 
 	logger.SetupLogger()

@@ -1,0 +1,94 @@
+# 复制为 config.yaml。容器内默认放在进程工作目录，也可用 CUBE_CONFIG 指定绝对路径。
+# environment 接受上游 .env.example 的环境变量名，进程环境和 .env 优先。
+environment:
+  HOST: 0.0.0.0
+  PORT: 3000
+  DEFAULT_LANGUAGE: zh-CN
+  TZ: Asia/Shanghai
+  CUBE_V1_ONLY_RATE_LIMIT: true
+  # CUBE_INTERNAL_DOMAIN: internal.example.org
+  # CUBE_EXTERNAL_DOMAIN: external.example.org
+  # CUBE_HOST_SUFFIX: "-test"
+  # CUBE_STATUS_SOCKET: /cube/status.sock
+  # CUBE_SLO_SOCKET: /cube/slo.sock
+  # SSL_CERT_FILE: /cube.crt
+  # SQLITE_PATH: /data/one-api.db
+  # SQL_MAX_IDLE_CONNS: 100
+  # SQL_MAX_OPEN_CONNS: 1000
+  # SYNC_FREQUENCY: 60
+  # MEMORY_CACHE_ENABLED: true
+
+  # 上游启动参数，可按需启用。
+  # FRONTEND_BASE_URL: "https://your-frontend-url.com"
+  # ENABLE_PPROF: "true"
+  # DEBUG: "true"
+  # PYROSCOPE_URL: "http://localhost:4040"
+  # PYROSCOPE_APP_NAME: "new-api"
+  # PYROSCOPE_BASIC_AUTH_USER: "your-user"
+  # PYROSCOPE_BASIC_AUTH_PASSWORD: "your-password"
+  # PYROSCOPE_MUTEX_RATE: "5"
+  # PYROSCOPE_BLOCK_RATE: "5"
+  # HOSTNAME: "your-hostname"
+  # ERROR_LOG_ENABLED: "true"
+  # SQL_MAX_LIFETIME: "60"
+  # SQL_SLOW_THRESHOLD_MS: "200"
+  # SKIP_64BIT_QUOTA_SCHEMA_CHECK: "true"
+  # CHANNEL_UPDATE_FREQUENCY: "30"
+  # BATCH_UPDATE_ENABLED: "true"
+  # BATCH_UPDATE_INTERVAL: "5"
+  # UPDATE_TASK: "true"
+  # TASK_TIMEOUT_MINUTES: "4320"
+  # TASK_POLL_MAX_FAILURES: "20"
+  # PLUGIN_MEMORY_LIMIT_MB: "512"
+  # PLUGIN_CONCURRENCY: "0"
+  # PLUGIN_MAX_PARKED: "0"
+  # PLUGIN_IDLE_POOL_SIZE: "0"
+  # IMAGE_REENCODE_CONCURRENCY: "0"
+  # RELAY_TIMEOUT: "0"
+  # RELAY_IDLE_CONN_TIMEOUT: "90"
+  # RELAY_HTTP2_PING_IDLE_TIMEOUT: "0"
+  # RELAY_HTTP2_PING_TIMEOUT: "15"
+  # RELAY_RESPONSE_HEADER_TIMEOUT: "1800"
+  # STREAMING_TIMEOUT: "300"
+  # TLS_INSECURE_SKIP_VERIFY: "false"
+  # TRUSTED_PROXIES: "none"
+  # GEMINI_VISION_MAX_IMAGE_NUM: "16"
+  # PASSWORD_LOGIN_ENCRYPTION_ENABLED: "true"
+  # ACCOUNT_PASSWORD_HASH_ALGORITHM: "argon2id"
+  # SESSION_COOKIE_SECURE: "false"
+  # SESSION_COOKIE_TRUSTED_URL: "https://example.com,https://admin.example.com"
+  # USER_SESSION_ACTIVE_LIMIT: "50"
+  # USER_SESSION_ISSUANCE_LIMIT: "100"
+  # USER_SESSION_ISSUANCE_WINDOW_SECONDS: "86400"
+  # USER_SESSION_REVOKED_RETENTION_DAYS: "7"
+  # USER_SESSION_HOURLY_ALERT_THRESHOLD: "5000"
+  # GENERATE_DEFAULT_TOKEN: "false"
+  # COHERE_SAFETY_SETTING: "NONE"
+  # GET_MEDIA_TOKEN: "true"
+  # GET_MEDIA_TOKEN_NOT_STREAM: "false"
+  # DIFY_DEBUG: "true"
+  # LINUX_DO_TOKEN_ENDPOINT: "https://connect.linux.do/oauth2/token"
+  # LINUX_DO_USER_ENDPOINT: "https://connect.linux.do/api/user"
+  # NODE_TYPE: "master"
+  # TRUSTED_REDIRECT_DOMAINS: "example.com,myapp.io"
+
+# 容器内可读的密钥文件路径。启用 Cube ID 前配置这三项及下方 oidc。
+secret_files:
+  # SESSION_SECRET: /run/secrets/session
+  # CRYPTO_SECRET: /run/secrets/crypto
+  # CUBE_SLO_TOKEN: /run/secrets/slo
+  # SQL_DSN: /run/secrets/mysql
+  # LOG_SQL_DSN: /run/secrets/log-db
+  # REDIS_CONN_STRING: /run/secrets/redis
+
+# 以下为站点初始值，后台已保存的设置优先。
+defaults:
+  # server_address: https://ai-test.internal.example.org
+  system_name: Cube AI
+  password_registration: false
+  requests_per_minute: 600
+  # oidc:
+  #   display_name: Cube ID
+  #   client_id: ai
+  #   client_secret_file: /run/secrets/oidc
+  #   base_url: https://id-test.internal.example.org/application/o

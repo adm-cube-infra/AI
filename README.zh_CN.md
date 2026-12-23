@@ -1,3 +1,5 @@
+[Cube AI 部署配置](docs/cube-config.md) · [配置示例](config.example.yaml)
+
 <div align="center">
 
 ![new-api](/web/public/logo.png)
