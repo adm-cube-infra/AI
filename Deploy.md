@@ -37,10 +37,66 @@ sed "s/9444/$PORT/g" edge/module.nginx >"/etc/nginx/$APP-module.inc"
 
 ## 2. 构建并启动
 
+两种构建方式任选其一。都要在 M 的 `/root/lab/src/AI` 留下对应的干净 Git 检出，后面的配置从中读取模板。构建前记录提交号，发布后从镜像标签反查。
+
 ```bash
 cd /root/lab
-git clone https://github.com/adm-cube-infra/AI.git src/AI
-docker build --platform linux/amd64 -t "cube-ai:$(git -C src/AI rev-parse --short HEAD)" src/AI
+git clone --depth 1 https://github.com/adm-cube-infra/AI.git src/AI
+revision=$(git -C src/AI rev-parse HEAD)
+tag=$(git -C src/AI rev-parse --short HEAD)
+```
+
+### 方式一，在 M 构建完整镜像
+
+```bash
+docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$revision" -t "cube-ai:$tag" src/AI
+```
+
+### 方式二，用独立构建机为 amd64 交叉编译
+
+适合 M 上缺少编译资源、构建机已有包下载缓存的情况。构建机安装 Git、Bash、Bun 1.4.4 和 Go 1.26.12，下面的命令在构建机执行。`M_SSH` 填能通过 SSH 操作 M 上 Docker 和部署目录的维护账号，先配好主机密钥校验。这里使用纯 Go 程序和 Debian 13 运行环境。依赖包缓存可以复用，前端、后端和镜像按当前提交重新构建。
+
+```bash
+set -euo pipefail
+M_SSH=root@management.example.org
+work=$(mktemp -d)
+cd "$work"
+git clone --depth 1 https://github.com/adm-cube-infra/AI.git repo
+revision=$(git -C repo rev-parse HEAD)
+test "$revision" = "$(ssh "$M_SSH" 'git -C /root/lab/src/AI rev-parse HEAD')"
+mkdir src
+git -C repo archive HEAD | tar xf - -C src
+cd src
+(cd web && bun install --frozen-lockfile && DISABLE_ESLINT_PLUGIN=true VITE_REACT_APP_VERSION="$(cat ../VERSION)" bun run build)
+test -s web/dist/index.html
+export GO111MODULE=on CGO_ENABLED=0 GOWORK=off GOOS=linux GOARCH=amd64 GOEXPERIMENT=greenteagc
+go mod download
+go mod verify
+go build -buildvcs=false -p 5 -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" \
+  -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$(cat VERSION)'" -o new-api
+sha256sum new-api >new-api.sha256
+cat >Dockerfile.runtime <<'DOCKER'
+FROM debian:13-slim
+COPY new-api /new-api
+COPY LICENSE NOTICE THIRD-PARTY-LICENSES.md /licenses/
+WORKDIR /data
+ENTRYPOINT ["/new-api"]
+DOCKER
+tar cf - new-api new-api.sha256 Dockerfile.runtime LICENSE NOTICE THIRD-PARTY-LICENSES.md |
+ ssh "$M_SSH" 'set -e; d=$(mktemp -d); cd "$d"; tar xf -; sha256sum -c new-api.sha256
+ rev=$(git -C /root/lab/src/AI rev-parse HEAD)
+ tag=$(git -C /root/lab/src/AI rev-parse --short HEAD)
+ docker build --pull --no-cache --label "org.opencontainers.image.revision=$rev" -f Dockerfile.runtime -t "cube-ai:$tag" .'
+```
+
+### 回到 M 启动实例
+
+在第一节的原终端继续。若重新连接，先进入 `/root/lab`，执行 `source ./site`、`APP=ai`、`export SITE=$(cat "$APP/site")`，重新读出 revision 和 tag。
+
+```bash
+cd /root/lab
+umask 077
+test "$(docker image inspect "cube-ai:$tag" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$revision"
 cd "$APP"
 mkdir -p data
 for k in session crypto;do test -s "$k" || openssl rand -hex 32 >"$k";done
