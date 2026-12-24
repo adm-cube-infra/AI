@@ -2,6 +2,8 @@
 
 构建环境需要代理时，分别检查 Docker 守护进程和运行构建命令的客户端。若 `docker pull` 正常但 BuildKit 获取匿名令牌超时，请核对实际执行 `docker build` 或 `docker compose build` 的终端是否配置了 `HTTPS_PROXY`。通过 SSH 构建时也要检查远端环境。
 
+独立 Web 主机先按 Portal 部署指南准备 W。构建章节的 M_SSH 指实际 Docker 主机，异机填写 W。下文目标机上的命令均在 W 执行，M 仍是管理机地址。示例目录 ai 对应 Compose 容器 ai-ai-1，自定义项目名时同步修改 install-web-trust 的容器名。
+
 ## 1. 选择安装方式
 
 这里使用当前 fork 的 Dockerfile、单机 SQLite 和独立域名，适合新站点。根目录的 `docker-compose.yml` 默认引用上游镜像，不能直接拿它验证 Cube 集成。构建机需要 Docker BuildKit、Compose v2 和访问基础镜像、Go 模块及 Bun 包源的网络。已有站点应保留现有数据库、加密密钥与会话密钥，先备份。独立站点可按下方相同的构建命令构建镜像，只挂载数据和 [配置](docs/cube-config.md)，省略 Cube 凭据及 OIDC。
@@ -20,7 +22,7 @@ mkdir -p "$APP"
 export APP PORT
 python3 - <<'PY'
 from pathlib import Path
-import json,os,re
+import json,os,re,secrets,uuid
 p=Path(os.environ["APP"])
 d=json.loads((p/"access.json").read_text())
 r=d["receiver"]
@@ -29,12 +31,30 @@ assert r["site"]==d["client_id"] and re.fullmatch(kind+"[a-f0-9]{20}",r["site"])
 assert re.fullmatch("[a-z0-9.-]+",d["CUBE_INTERNAL_HOST"])
 r["port"]=int(os.environ["PORT"])
 assert re.fullmatch("[a-f0-9]{64}",d["binding_token"])
+uid=uuid.UUID(d["instance"])
+if uid.int in (0,2**128-1) or str(uid)!=d["instance"]:
+    raise ValueError("无效的实例 UUID")
+identity=p/"instance_uuid"
+secret=p/"instance_key"
+if identity.exists() or secret.exists():
+    if identity.read_text().strip()!=str(uid) or not re.fullmatch("[a-f0-9]{64}",secret.read_text().strip()):
+        raise ValueError("请核对实例目录和原始凭据")
+else:
+    if (p/"site").exists():
+        raise ValueError("已有站点先执行旧版升级，勿重新生成实例密钥")
+    with identity.open("x") as f: f.write(str(uid))
+    with secret.open("x") as f: f.write(secrets.token_hex(32))
 (p/"binding").write_text(d["client_id"]+" "+d["binding_token"])
 for name,value in {"receiver.json":json.dumps(r),"oidc":d["client_secret"],"slo":r["clients"][kind],"site":r["site"],"host":d["CUBE_INTERNAL_HOST"]}.items():
     (p/name).write_text(value)
 PY
 export SITE=$(cat "$APP/site") HOST=$(cat "$APP/host")
-bash edge/install-receiver "$APP/receiver.json" tls.crt tls.key
+if [[ -n ${WEB_IP:-} && $WEB_IP != "$M" ]]; then
+    bash edge/install-receiver "$APP/receiver.json" web.crt web.key
+    bash edge/install-web-trust "$SITE" ai-ai-1 ca.crt web.pub "$ID"
+else
+    bash edge/install-receiver "$APP/receiver.json" tls.crt tls.key
+fi
 systemctl is-active "cube-edge-$SITE"
 sed "s/9444/$PORT/g" edge/module.nginx >"/etc/nginx/$APP-module.inc"
 cat >>"/etc/nginx/$APP-module.inc" <<NGINX
@@ -61,19 +81,31 @@ revision=$(git -C src/AI rev-parse HEAD)
 tag=$(git -C src/AI rev-parse --short HEAD)
 ```
 
+支持 Linux AMD64 和 ARM64。下面的命令默认使用目标 Docker 守护进程的平台。需要明确指定时，先在构建终端执行 `export CUBE_PLATFORM=linux/arm64` 或 `export CUBE_PLATFORM=linux/amd64`。每次生成单架构镜像，相同标签再次构建会覆盖本地标签。切换前先保存上一版，并清除与目标不符的 `DOCKER_DEFAULT_PLATFORM`。
+
 ### 方式一，在 M 构建完整镜像
 
+前端和 Go 工具链在构建机原生平台运行，Go 按目标平台编译。最终 Debian 层需要执行目标架构的命令，异构构建须预先配置支持该架构的 Buildx 节点或模拟器。缺少这类环境时可以使用方式二。
+
 ```bash
-docker build --platform linux/amd64 --label "org.opencontainers.image.revision=$revision" -t "cube-ai:$tag" src/AI
+set -euo pipefail
+platform=${CUBE_PLATFORM:-$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')}
+case "$platform" in linux/amd64|linux/arm64) ;; *) echo "不支持的平台 $platform" >&2; exit 1;; esac
+docker build --platform "$platform" --label "org.opencontainers.image.revision=$revision" -t "cube-ai:$tag" src/AI
+test "$(docker image inspect "cube-ai:$tag" --format '{{.Os}}/{{.Architecture}}')" = "$platform"
 ```
 
-### 方式二，用独立构建机为 amd64 交叉编译
+### 方式二，用独立构建机为 M 交叉编译
 
 适合 M 上缺少编译资源、构建机已有包下载缓存的情况。构建机安装 Git、Bash、Bun 1.4.4 和 Go 1.26.12，下面的命令在构建机执行。`M_SSH` 填能通过 SSH 操作 M 上 Docker 和部署目录的维护账号，先配好主机密钥校验。这里使用纯 Go 程序和 Debian 13 运行环境。依赖包缓存可以复用，前端、后端和镜像按当前提交重新构建。
 
 ```bash
 set -euo pipefail
 M_SSH=root@management.example.org
+native=$(ssh "$M_SSH" "docker version --format '{{.Server.Os}}/{{.Server.Arch}}'")
+platform=${CUBE_PLATFORM:-$native}
+case "$platform" in linux/amd64|linux/arm64) ;; *) echo "不支持的平台 $platform" >&2; exit 1;; esac
+test "$platform" = "$native" || { echo "M 为 $native，与目标 $platform 不符" >&2; exit 1; }
 work=$(mktemp -d)
 cd "$work"
 git clone --depth 1 https://github.com/adm-cube-infra/AI.git repo
@@ -84,12 +116,13 @@ git -C repo archive HEAD | tar xf - -C src
 cd src
 (cd web && bun install --frozen-lockfile && DISABLE_ESLINT_PLUGIN=true VITE_REACT_APP_VERSION="$(cat ../VERSION)" bun run build)
 test -s web/dist/index.html
-export GO111MODULE=on CGO_ENABLED=0 GOWORK=off GOOS=linux GOARCH=amd64 GOEXPERIMENT=greenteagc
+export GO111MODULE=on CGO_ENABLED=0 GOWORK=off GOOS=linux GOARCH="${platform#linux/}" GOEXPERIMENT=greenteagc
 go mod download
 go mod verify
 go build -buildvcs=false -p 5 -pgo="$(go list -m -f '{{.Dir}}' github.com/MoeForge/moejs)/default.pgo" \
   -ldflags "-s -w -X 'github.com/QuantumNous/new-api/common.Version=$(cat VERSION)'" -o new-api
-sha256sum new-api >new-api.sha256
+printf '%s\n' "$platform" >target-platform
+sha256sum new-api target-platform >new-api.sha256
 cat >Dockerfile.runtime <<'DOCKER'
 FROM debian:13-slim
 COPY new-api /new-api
@@ -97,11 +130,11 @@ COPY LICENSE NOTICE THIRD-PARTY-LICENSES.md /licenses/
 WORKDIR /data
 ENTRYPOINT ["/new-api"]
 DOCKER
-tar cf - new-api new-api.sha256 Dockerfile.runtime LICENSE NOTICE THIRD-PARTY-LICENSES.md |
+tar cf - new-api target-platform new-api.sha256 Dockerfile.runtime LICENSE NOTICE THIRD-PARTY-LICENSES.md |
  ssh "$M_SSH" 'set -e; d=$(mktemp -d); cd "$d"; tar xf -; sha256sum -c new-api.sha256
  rev=$(git -C /root/lab/src/AI rev-parse HEAD)
  tag=$(git -C /root/lab/src/AI rev-parse --short HEAD)
- docker build --pull --no-cache --label "org.opencontainers.image.revision=$rev" -f Dockerfile.runtime -t "cube-ai:$tag" .'
+ docker build --platform "$(cat target-platform)" --pull --no-cache --label "org.opencontainers.image.revision=$rev" -f Dockerfile.runtime -t "cube-ai:$tag" .'
 ```
 
 ### 回到 M 启动实例
@@ -111,6 +144,7 @@ tar cf - new-api new-api.sha256 Dockerfile.runtime LICENSE NOTICE THIRD-PARTY-LI
 ```bash
 cd /root/lab
 umask 077
+test "$(docker image inspect "cube-ai:$tag" --format '{{.Os}}/{{.Architecture}}')" = "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')"
 test "$(docker image inspect "cube-ai:$tag" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$revision"
 cd "$APP"
 mkdir -p data
@@ -121,17 +155,21 @@ import yaml,json,os
 d=json.loads(Path("access.json").read_text())
 cfg=yaml.safe_load(Path("../src/AI/config.example.yaml").read_text())
 env=cfg["environment"]
-env.update(CUBE_INTERNAL_DOMAIN=os.environ["IN"],CUBE_EXTERNAL_DOMAIN=os.environ["OUT"],
+env.update(CUBE_INSTANCE_UUID=d["instance"],CUBE_INTERNAL_DOMAIN=os.environ["IN"],CUBE_EXTERNAL_DOMAIN=os.environ["OUT"],
            CUBE_HOST_SUFFIX=os.environ["SUFFIX"],CUBE_INTERNAL_HOST=d["CUBE_INTERNAL_HOST"],
            CUBE_EXTERNAL_HOST=d.get("CUBE_EXTERNAL_HOST",""),SQLITE_PATH="/data/one-api.db",
            SSL_CERT_FILE="/cube.crt",CUBE_STATUS_SOCKET="/cube/status.sock",CUBE_SLO_SOCKET="/cube/slo.sock")
 cfg["defaults"]["oidc"]=dict(client_id=d["client_id"],display_name="Cube ID",
     client_secret_file="/run/secrets/oidc",base_url="https://"+os.environ["ID"]+"/application/o")
-cfg["secret_files"]=dict(CUBE_SLO_TOKEN="/run/secrets/slo",SESSION_SECRET="/run/secrets/session",
+cfg["secret_files"]=dict(CUBE_INSTANCE_KEY="/run/secrets/instance_key",
+                         CUBE_SLO_TOKEN="/run/secrets/slo",SESSION_SECRET="/run/secrets/session",
                          CRYPTO_SECRET="/run/secrets/crypto")
 Path("config.yaml").write_text(yaml.safe_dump(cfg,allow_unicode=True))
 PY
+trust=/etc/ssl/certs/ca-certificates.crt
+if [[ -n ${WEB_IP:-} && $WEB_IP != "$M" ]]; then trust=/etc/cube-edge/$SITE/trust.pem;fi
 printf 'TAG=%s\nSITE=%s\nID=%s\nM=%s\n' "$(git -C ../src/AI rev-parse --short HEAD)" "$SITE" "$ID" "$M" >.env
+printf 'AI_TRUST=%s\n' "$trust" >>.env
 cat >compose.yaml <<'YAML'
 services:
   bindings:
@@ -141,6 +179,8 @@ services:
     read_only: true
     volumes:
       - ./binding:/run/binding:ro
+      - ./instance_uuid:/run/instance_uuid:ro
+      - ./instance_key:/run/instance_key:ro
       - ./data:/data
   ai:
     image: cube-ai:${TAG}
@@ -152,12 +192,13 @@ services:
     volumes:
       - ./data:/data
       - ./config.yaml:/etc/cube-ai.yaml:ro
-      - /etc/ssl/certs/ca-certificates.crt:/cube.crt:ro
+      - ${AI_TRUST:?}:/cube.crt:ro
       - /var/lib/cube-edge-${SITE}/local:/cube:ro
       - ./oidc:/run/secrets/oidc:ro
       - ./slo:/run/secrets/slo:ro
       - ./session:/run/secrets/session:ro
       - ./crypto:/run/secrets/crypto:ro
+      - ./instance_key:/run/secrets/instance_key:ro
 YAML
 docker compose config --quiet
 # 首次启动先等主服务完成数据库迁移，关联服务随后读取表结构。
@@ -175,9 +216,53 @@ bash ../app-proxy "$APP" 3000
 在后台添加实际模型渠道、可用模型、额度和用户 API Key，使用该 Key 调用 `/v1/models` 并发起一次低成本模型请求。示例按用户对模型调用限流，管理页面不计入。不要把测试密钥留在终端历史。登录异常先检查 `docker compose logs --tail=80 ai`、`systemctl status cube-edge-$SITE`、OIDC 回调地址和证书。更新时在源目录构建新标签，修改 `.env` 中的 TAG，使用 `docker compose up -d --pull never` 重新创建。回滚前确认数据库迁移兼容。
 
 
+## 实例归属与旧版升级
+
+在 IAM 登记时可以指定完整 UUID 或由管理端分配。新站点使用接入 JSON 的 `instance` 和独立生成的 32 字节随机密钥。首次启动只会自动登记空库。主业务数据库的 `cube_instance` 表保存 UUID 和密钥证明。服务和身份关联端校验数据库归属，UUID、密钥或关联请求的实例不匹配时拒绝访问。接入凭据轮换不更换实例密钥。
+
+恢复原站点时，需同时恢复数据库、原配置、`instance_uuid` 和 `instance_key`，将密钥和数据库备份分开保管。不要重新生成密钥或修改数据库归属记录。删除后重新登记的站点须使用新目录和空库。
+
+**仅限已核实归属且没有实例标记的旧库**。先在 IAM 进入维护，备份数据库、站点数据、配置、原镜像和密钥。根据原 IAM 接入记录、站点标识、数据库备份及实际卷核对归属，来源不明时停止。部署同版 Portal 和身份关联镜像，按本文 Compose 示例补齐 `instance_uuid`、`instance_key` 的只读挂载并选择新镜像。以下命令仅适合本文目录与未改动的旧配置格式。请勿将一次性接管变量长期写入配置。仅在确认旧站点的原始接入文件、密钥和配置都在手时执行，严禁将接管流程用于已移除的实例。
+
+```bash
+set -euo pipefail
+cd /root/lab/ai
+umask 077
+docker compose stop bindings ai
+python3 - <<'PYINSTANCE'
+from pathlib import Path
+import json,secrets,uuid
+d=json.loads(Path("access.json").read_text())
+uid=uuid.UUID(d["instance"])
+assert uid.int not in (0,2**128-1) and str(uid)==d["instance"]
+assert d["client_id"]==Path("site").read_text().strip()
+assert Path("binding").read_text().split()==[d["client_id"],d["binding_token"]]
+key=secrets.token_hex(32)
+assert not Path("instance_uuid").exists() and not Path("instance_key").exists()
+with Path("instance_uuid").open("x") as f: f.write(str(uid))
+with Path("instance_key").open("x") as f: f.write(key)
+cfg=Path("config.yaml")
+import yaml
+c=yaml.safe_load(cfg.read_text())
+assert c["defaults"]["oidc"]["client_id"]==d["client_id"]
+c["environment"]["CUBE_INSTANCE_UUID"]=str(uid)
+c["secret_files"]["CUBE_INSTANCE_KEY"]="/run/secrets/instance_key"
+cfg.write_text(yaml.safe_dump(c,allow_unicode=True))
+PYINSTANCE
+chmod 600 instance_key instance_uuid
+printf 'services:\n  ai:\n    environment:\n      CUBE_ADOPT_INSTANCE_UUID: "%s"\n' "$(cat instance_uuid)" >adopt.yaml
+docker compose -f compose.yaml -f adopt.yaml up -d --no-deps --pull never ai
+curl -fsS --retry 60 --retry-all-errors --retry-delay 3 --max-time 5 http://127.0.0.1:3000/api/status -o /dev/null
+docker compose up -d --force-recreate --no-deps --pull never ai
+curl -fsS --retry 60 --retry-all-errors --retry-delay 3 --max-time 5 http://127.0.0.1:3000/api/status -o /dev/null
+docker compose up -d --force-recreate --no-deps --pull never bindings
+```
+
+重新启用前确认健康检查、IAM 接入配置与应用数据一致，并保存新生成的凭据。失败时保留维护状态，核对日志和数据卷，必要时用旧镜像与配套备份整体回滚。
+
 ## 存量身份关联
 
-使用同版 Portal 的 `edge/binding-site`，在业务站点构建一个独立关联服务。只将本站 `binding` 挂入容器，权限 0600。每个站点分配不同回环端口，并同时调整 Compose 与内网 nginx。异机时 `allow` 填写管理端实际源地址。外网虚拟主机不得包含 `-module.inc`。在应用就绪后启用，门户先核对接收端与关联端的实例和凭据。升级时重新导出接入配置，先备份数据再重建容器。本示例限定 SQLite 单机、无 Redis 身份缓存。先让 AI 完成建表，关联容器在库未就绪时会重试。有关联的第三方身份、Passkey 或本地管理员请先人工核对，不参与自动迁移。
+使用同版 Portal 的 `edge/binding-site`，在业务站点构建一个独立关联服务。将本站 `binding`、`instance_uuid`、`instance_key` 按上文只读挂入容器，文件权限 0600。每个站点分配不同回环端口，并同时调整 Compose 与内网 nginx。异机时 `allow` 填写管理端实际源地址。外网虚拟主机不得包含 `-module.inc`。在应用就绪后启用，门户先核对接收端与关联端的实例和凭据。升级时重新导出接入配置，先备份数据再重建容器。本示例限定 SQLite 单机、无 Redis 身份缓存。先让 AI 完成建表，关联容器在库未就绪时会重试。有关联的第三方身份、Passkey 或本地管理员请先人工核对，不参与自动迁移。
 
 使用隔离账号验证关联、冻结和恢复。核对原数据仍在、旧密码和旧令牌失效。收到超时提示时先查门户审计。若恢复密码回包丢失，按独立账号重置流程重新设置，审计不会保存明文。
 

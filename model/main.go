@@ -187,6 +187,12 @@ func chooseDB(envName string, isLog bool) (*gorm.DB, common.DatabaseType, error)
 func InitDB() (err error) {
 	db, dbType, err := chooseDB("SQL_DSN", false)
 	if err == nil {
+		if err := checkCubeInstance(db); err != nil {
+			if conn, openErr := db.DB(); openErr == nil {
+				_ = conn.Close()
+			}
+			return err
+		}
 		common.SetMainDatabaseType(dbType)
 		if os.Getenv("LOG_SQL_DSN") == "" {
 			common.SetLogDatabaseType(dbType)

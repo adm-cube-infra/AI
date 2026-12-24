@@ -6,6 +6,7 @@ environment:
   DEFAULT_LANGUAGE: zh-CN
   TZ: Asia/Shanghai
   CUBE_V1_ONLY_RATE_LIMIT: true
+  # CUBE_INSTANCE_UUID: "从 IAM 接入配置的 instance 字段复制"
   # CUBE_INTERNAL_DOMAIN: internal.example.org
   # CUBE_EXTERNAL_DOMAIN: external.example.org
   # CUBE_INTERNAL_HOST: ai1.internal.example.org
@@ -74,10 +75,11 @@ environment:
   # NODE_TYPE: "master"
   # TRUSTED_REDIRECT_DOMAINS: "example.com,myapp.io"
 
-# 容器内可读的密钥文件路径。启用 Cube ID 前配置这三项及下方 oidc。
+# 容器内可读的密钥文件路径。启用 Cube ID 前配置下方四项及下方 oidc。
 secret_files:
   # SESSION_SECRET: /run/secrets/session
   # CRYPTO_SECRET: /run/secrets/crypto
+  # CUBE_INSTANCE_KEY: /run/secrets/instance_key
   # CUBE_SLO_TOKEN: /run/secrets/slo
   # SQL_DSN: /run/secrets/mysql
   # LOG_SQL_DSN: /run/secrets/log-db

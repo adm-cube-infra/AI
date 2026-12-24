@@ -17,3 +17,5 @@ volumes:
 - `defaults` 设置系统名称、服务地址、密码注册、每用户每分钟请求数和 OIDC 初始值。管理员已在数据库保存的对应设置优先。启动不会将 YAML 覆盖写入数据库。模型、渠道、计价与用户由后台维护。
 - 接入 Cube ID 时，填写内外域名、主机后缀、SLO 令牌、完整的 OIDC 配置及受信任 CA。将本地策略副本的状态与退出套接字挂入容器。OIDC 的 `base_url` 填认证端的 HTTPS 路径前缀，例如 `https://id.example.org/application/o`。保留 OIDC 首次登录所需的注册总开关，密码注册可以单独关闭。
 - 不要提交部署机的 `config.yaml` 或密钥目录。升级前可在隔离目录用 `CUBE_CONFIG=/absolute/path/config.yaml ./new-api --version` 检查配置读取。此操作不会验证外部服务连通性。
+
+启用 Cube ID 时，`environment.CUBE_INSTANCE_UUID` 使用门户接入配置的完整 `instance`，`secret_files.CUBE_INSTANCE_KEY` 指向独立的 64 位十六进制随机密钥文件。错挂其他站点的数据库时启动失败。新装、旧库接管与恢复见[实例归属与旧版升级](../Deploy.md#实例归属与旧版升级)。
