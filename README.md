@@ -1,5 +1,7 @@
 # Cube AI
 
+Cube 接入支持按实例轮换凭据。变更业务入口时可保留实例 ID、已有账号和授权。 详见[部署和维护指南](Deploy.md)。
+
 Cube AI 基于 [QuantumNous/new-api](https://github.com/QuantumNous/new-api)，为课题组提供统一的模型访问入口。成员从 [Cube Portal](https://github.com/adm-cube-infra/Portal) 进入控制台后，可以创建 API 密钥、查看调用记录和用量。
 
 - **身份与权限**　通过 [Cube ID](https://github.com/adm-cube-infra/SSO) 登录，按门户授权区分普通用户、管理员和超级管理员。已关联账号由 IAM 统一管理。
