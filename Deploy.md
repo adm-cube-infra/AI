@@ -1,5 +1,7 @@
 # 部署 Cube AI
 
+构建环境需要代理时，分别检查 Docker 守护进程和运行构建命令的客户端。若 `docker pull` 正常但 BuildKit 获取匿名令牌超时，请核对实际执行 `docker build` 或 `docker compose build` 的终端是否配置了 `HTTPS_PROXY`。通过 SSH 构建时也要检查远端环境。
+
 ## 1. 选择安装方式
 
 这里使用当前 fork 的 Dockerfile、单机 SQLite 和独立域名，适合新站点。根目录的 `docker-compose.yml` 默认引用上游镜像，不能直接拿它验证 Cube 集成。构建机需要 Docker BuildKit、Compose v2 和访问基础镜像、Go 模块及 Bun 包源的网络。已有站点应保留现有数据库、加密密钥与会话密钥，先备份。独立站点可按下方相同的构建命令构建镜像，只挂载数据和 [配置](docs/cube-config.md)，省略 Cube 凭据及 OIDC。
@@ -26,6 +28,8 @@ kind,=r["clients"]
 assert r["site"]==d["client_id"] and re.fullmatch(kind+"[a-f0-9]{20}",r["site"])
 assert re.fullmatch("[a-z0-9.-]+",d["CUBE_INTERNAL_HOST"])
 r["port"]=int(os.environ["PORT"])
+assert re.fullmatch("[a-f0-9]{64}",d["binding_token"])
+(p/"binding").write_text(d["client_id"]+" "+d["binding_token"])
 for name,value in {"receiver.json":json.dumps(r),"oidc":d["client_secret"],"slo":r["clients"][kind],"site":r["site"],"host":d["CUBE_INTERNAL_HOST"]}.items():
     (p/name).write_text(value)
 PY
@@ -33,6 +37,17 @@ export SITE=$(cat "$APP/site") HOST=$(cat "$APP/host")
 bash edge/install-receiver "$APP/receiver.json" tls.crt tls.key
 systemctl is-active "cube-edge-$SITE"
 sed "s/9444/$PORT/g" edge/module.nginx >"/etc/nginx/$APP-module.inc"
+cat >>"/etc/nginx/$APP-module.inc" <<NGINX
+location = /internal/cube-bindings {
+    allow $M; deny all;
+    client_max_body_size 64k;
+    proxy_pass http://127.0.0.1:19444;
+    proxy_set_header Authorization \$http_authorization;
+    proxy_cache off;
+    access_log off;
+}
+NGINX
+docker build -t cube-bindings:local edge/binding-site
 ```
 
 ## 2. 构建并启动
@@ -119,6 +134,14 @@ PY
 printf 'TAG=%s\nSITE=%s\nID=%s\nM=%s\n' "$(git -C ../src/AI rev-parse --short HEAD)" "$SITE" "$ID" "$M" >.env
 cat >compose.yaml <<'YAML'
 services:
+  bindings:
+    image: cube-bindings:local
+    restart: unless-stopped
+    ports: ["127.0.0.1:19444:8080"]
+    read_only: true
+    volumes:
+      - ./binding:/run/binding:ro
+      - ./data:/data
   ai:
     image: cube-ai:${TAG}
     restart: unless-stopped
@@ -137,7 +160,11 @@ services:
       - ./crypto:/run/secrets/crypto:ro
 YAML
 docker compose config --quiet
-docker compose up -d --pull never
+# 首次启动先等主服务完成数据库迁移，关联服务随后读取表结构。
+docker compose up -d --pull never ai
+curl -fsS --retry 30 --retry-all-errors --retry-delay 2 --max-time 5 \
+  http://127.0.0.1:3000/api/status -o /dev/null || exit 1
+docker compose up -d --pull never bindings
 bash ../app-proxy "$APP" 3000
 ```
 
@@ -146,3 +173,10 @@ bash ../app-proxy "$APP" 3000
 先把入口限制在管理员可访问的网络。打开 `https://应用内网域名/setup`，设置独立恢复管理员和强密码，完成向导。确认站点地址、Cube ID 设置和关闭公开注册。已有数据库内的设置优先于 YAML 初始值。回门户启用实例，授权普通用户，等待策略生效。访问 `/sign-in?via=cube` 应进入仪表盘，验证无权限用户被拒绝。
 
 在后台添加实际模型渠道、可用模型、额度和用户 API Key，使用该 Key 调用 `/v1/models` 并发起一次低成本模型请求。示例按用户对模型调用限流，管理页面不计入。不要把测试密钥留在终端历史。登录异常先检查 `docker compose logs --tail=80 ai`、`systemctl status cube-edge-$SITE`、OIDC 回调地址和证书。更新时在源目录构建新标签，修改 `.env` 中的 TAG，使用 `docker compose up -d --pull never` 重新创建。回滚前确认数据库迁移兼容。
+
+
+## 存量身份关联
+
+使用同版 Portal 的 `edge/binding-site`，在业务站点构建一个独立关联服务。只将本站 `binding` 挂入容器，权限 0600。每个站点分配不同回环端口，并同时调整 Compose 与内网 nginx。异机时 `allow` 填写管理端实际源地址。外网虚拟主机不得包含 `-module.inc`。在应用就绪后启用，门户先核对接收端与关联端的实例和凭据。升级时重新导出接入配置，先备份数据再重建容器。本示例限定 SQLite 单机、无 Redis 身份缓存。先让 AI 完成建表，关联容器在库未就绪时会重试。有关联的第三方身份、Passkey 或本地管理员请先人工核对，不参与自动迁移。
+
+使用隔离账号验证关联、冻结和恢复。核对原数据仍在、旧密码和旧令牌失效。收到超时提示时先查门户审计。若恢复密码回包丢失，按独立账号重置流程重新设置，审计不会保存明文。

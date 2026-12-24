@@ -6,6 +6,12 @@ Cube AI 基于 [QuantumNous/new-api](https://github.com/QuantumNous/new-api)，�
 - **模型限流**　示例配置按用户统计 `/v1/` 模型调用，每人每分钟 600 次。同一用户的多个密钥共享额度，浏览管理页面不占用这项额度。
 - **部署配置**　将 `config.example.yaml` 复制为 `config.yaml`，填写服务地址、OIDC 和密钥文件路径。后台已保存的对应设置优先于 YAML 初始值。
 
+### 接入与迁移
+
+按 [Cube 部署指南](Deploy.md) 在门户登记本站。参考部署使用独立 SQLite 数据目录，先等待 AI 完成数据库初始化，再启动账号关联服务。多个站点分别领取配置并保管各自的凭据。
+
+迁移已有账号时，由 IAM 超级管理员在目标实例预览并确认关联。原账号的余额和历史用量保留，旧会话、模型密钥和个人令牌失效。重新关联后需重新签发密钥。可用新旧密钥分别请求 `/v1/models` 核对结果。
+
 [Cube AI configuration](docs/cube-config.md) · [config.example.yaml](config.example.yaml)
 
 <div align="center">
