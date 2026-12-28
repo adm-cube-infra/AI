@@ -48,7 +48,7 @@ import { getApiKeys, searchApiKeys } from '../api'
 import {
   API_KEY_STATUS,
   API_KEY_STATUS_OPTIONS,
-  API_KEY_STATUSES,
+  keyStatus,
   ERROR_MESSAGES,
 } from '../constants'
 import type { ApiKey } from '../types'
@@ -72,7 +72,7 @@ const API_KEYS_MOBILE_SKELETON_IDS = Array.from(
 )
 
 function isDisabledApiKeyRow(apiKey: ApiKey) {
-  return apiKey.status !== API_KEY_STATUS.ENABLED
+  return !!apiKey.cube_status || apiKey.status !== API_KEY_STATUS.ENABLED
 }
 
 function ApiKeysMobileSkeleton() {
@@ -136,7 +136,7 @@ function ApiKeysMobileList({
     <div className='min-w-0 space-y-3'>
       {rows.map((row) => {
         const apiKey = row.original
-        const statusConfig = API_KEY_STATUSES[apiKey.status]
+        const statusConfig = keyStatus(apiKey)
         const groupCell = row
           .getAllCells()
           .find((cell) => cell.column.id === 'group')

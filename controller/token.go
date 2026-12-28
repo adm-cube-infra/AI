@@ -42,6 +42,7 @@ type tokenRequest struct {
 type tokenResponse struct {
 	*model.Token
 	AutoGroups []string `json:"auto_groups"`
+	CubeStatus string   `json:"cube_status,omitempty"`
 }
 
 func maxTokenQuota() int {
@@ -71,10 +72,18 @@ func buildMaskedTokenResponse(token *model.Token) *tokenResponse {
 	return &tokenResponse{Token: &maskedToken, AutoGroups: autoGroups}
 }
 
-func buildMaskedTokenResponses(tokens []*model.Token) []*tokenResponse {
+func buildMaskedTokenResponses(c *gin.Context, tokens []*model.Token) []*tokenResponse {
 	maskedTokens := make([]*tokenResponse, 0, len(tokens))
+	if len(tokens) == 0 {
+		return maskedTokens
+	}
+	snapshot := model.LoadCubeKeySnapshot(c.Request.Context(), c.GetInt("id"))
 	for _, token := range tokens {
-		maskedTokens = append(maskedTokens, buildMaskedTokenResponse(token))
+		item := buildMaskedTokenResponse(token)
+		if item != nil {
+			item.CubeStatus = snapshot.Status(token.CreatedTime)
+		}
+		maskedTokens = append(maskedTokens, item)
 	}
 	return maskedTokens
 }
@@ -139,7 +148,7 @@ func GetAllTokens(c *gin.Context) {
 	}
 	total, _ := model.CountUserTokens(userId)
 	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(buildMaskedTokenResponses(tokens))
+	pageInfo.SetItems(buildMaskedTokenResponses(c, tokens))
 	common.ApiSuccess(c, pageInfo)
 }
 
@@ -156,7 +165,7 @@ func SearchTokens(c *gin.Context) {
 		return
 	}
 	pageInfo.SetTotal(int(total))
-	pageInfo.SetItems(buildMaskedTokenResponses(tokens))
+	pageInfo.SetItems(buildMaskedTokenResponses(c, tokens))
 	common.ApiSuccess(c, pageInfo)
 }
 
@@ -172,7 +181,7 @@ func GetToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	common.ApiSuccess(c, buildMaskedTokenResponse(token))
+	common.ApiSuccess(c, buildMaskedTokenResponses(c, []*model.Token{token})[0])
 }
 
 func GetTokenAutoGroups(c *gin.Context) {
@@ -507,7 +516,7 @@ func UpdateToken(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
-		"data":    buildMaskedTokenResponse(cleanToken),
+		"data":    buildMaskedTokenResponses(c, []*model.Token{cleanToken})[0],
 	})
 }
 

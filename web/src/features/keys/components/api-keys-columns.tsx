@@ -30,7 +30,7 @@ import { getCurrencyDisplay } from '@/lib/currency'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
-import { API_KEY_STATUSES } from '../constants'
+import { keyStatus } from '../constants'
 import type { ApiKey } from '../types'
 import { ApiKeyGroupCell } from './api-key-group-cell'
 import { ApiKeyQuotaCell } from './api-key-quota-cell'
@@ -116,8 +116,7 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         accessorKey: 'status',
         header: t('Status'),
         cell: ({ row }) => {
-          const statusConfig =
-            API_KEY_STATUSES[row.getValue('status') as number]
+          const statusConfig = keyStatus(row.original)
           if (!statusConfig) return null
           return (
             <StatusBadge
@@ -128,8 +127,8 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
             />
           )
         },
-        filterFn: (row, id, value) => value.includes(String(row.getValue(id))),
-        size: 120,
+        filterFn: (row, id, value) => value.includes(String(row.original.cube_status ?? row.getValue(id))),
+        size: 220,
         meta: { mobileBadge: true },
       },
       {

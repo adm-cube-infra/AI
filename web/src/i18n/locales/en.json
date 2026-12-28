@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invalidated · Cube ID access revoked": "Invalidated · Cube ID access revoked",
+    "Invalidated · Cube ID disabled": "Invalidated · Cube ID disabled",
+    "Invalidated · Create a new key": "Invalidated · Create a new key",
+    "Cube ID status unavailable": "Cube ID status unavailable",
     "Session limit reached. Sign out of an unused session, then try again.": "Session limit reached. Sign out of an unused session, then try again.",
     "Manage Cube ID service sessions": "Manage Cube ID service sessions",
     "360": "360",

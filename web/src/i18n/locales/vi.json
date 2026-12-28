@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invalidated · Cube ID access revoked": "Hết hiệu lực · Đã thu hồi quyền Cube ID",
+    "Invalidated · Cube ID disabled": "Hết hiệu lực · Cube ID từng bị vô hiệu hóa",
+    "Invalidated · Create a new key": "Hết hiệu lực · Tạo khóa mới",
+    "Cube ID status unavailable": "Không thể xác nhận trạng thái Cube ID",
     "Session limit reached. Sign out of an unused session, then try again.": "Đã đạt giới hạn phiên. Hãy đăng xuất một phiên không dùng rồi thử lại.",
     "Manage Cube ID service sessions": "Quản lý phiên Cube ID",
     "360": "360",

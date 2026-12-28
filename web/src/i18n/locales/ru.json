@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invalidated · Cube ID access revoked": "Недействителен · Доступ Cube ID отозван",
+    "Invalidated · Cube ID disabled": "Недействителен · Cube ID был отключён",
+    "Invalidated · Create a new key": "Недействителен · Создайте новый ключ",
+    "Cube ID status unavailable": "Статус Cube ID недоступен",
     "Session limit reached. Sign out of an unused session, then try again.": "Достигнут лимит сеансов. Завершите ненужный сеанс и повторите попытку.",
     "Manage Cube ID service sessions": "Управление сеансами Cube ID",
     "360": "360",

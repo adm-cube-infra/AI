@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invalidated · Cube ID access revoked": "已失效 · Cube ID 已撤權",
+    "Invalidated · Cube ID disabled": "已失效 · Cube ID 曾被停用",
+    "Invalidated · Create a new key": "已失效 · 請重新產生",
+    "Cube ID status unavailable": "暫時無法確認 Cube ID 狀態",
     "Session limit reached. Sign out of an unused session, then try again.": "登入工作階段已達上限。請登出一個不用的工作階段再試。",
     "Manage Cube ID service sessions": "管理 Cube ID 服務工作階段",
     "360": "360",

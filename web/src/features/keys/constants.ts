@@ -59,7 +59,26 @@ export const API_KEY_STATUSES: Record<
   },
 } as const
 
-export const API_KEY_STATUS_OPTIONS = Object.values(API_KEY_STATUSES).map(
+const CUBE_KEY_STATUSES = {
+  revoked: { label: 'Invalidated · Cube ID access revoked', variant: 'danger' },
+  disabled: { label: 'Invalidated · Cube ID disabled', variant: 'danger' },
+  invalidated: { label: 'Invalidated · Create a new key', variant: 'danger' },
+  unknown: { label: 'Cube ID status unavailable', variant: 'warning' },
+} as const
+
+export function keyStatus(key: import('./types').ApiKey) {
+  return key.cube_status
+    ? CUBE_KEY_STATUSES[key.cube_status]
+    : API_KEY_STATUSES[key.status]
+}
+
+export const API_KEY_STATUS_OPTIONS = [
+  ...Object.values(API_KEY_STATUSES),
+  ...Object.entries(CUBE_KEY_STATUSES).map(([value, config]) => ({
+    value,
+    label: config.label,
+  })),
+].map(
   (config) => ({
     label: config.label,
     value: String(config.value),

@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Invalidated · Cube ID access revoked": "無効 · Cube ID 権限取消",
+    "Invalidated · Cube ID disabled": "無効 · Cube ID 停止履歴あり",
+    "Invalidated · Create a new key": "無効 · 再作成してください",
+    "Cube ID status unavailable": "Cube ID の状態を確認できません",
     "Session limit reached. Sign out of an unused session, then try again.": "セッション数が上限に達しました。不要なセッションを終了して再試行してください。",
     "Manage Cube ID service sessions": "Cube ID のセッションを管理",
     "360": "360",

@@ -177,3 +177,72 @@ func SweepCubeSessions(userID int) {
 		}
 	}
 }
+
+// CubeKeySnapshot is display-only. Authorization still uses CubeTokenAllowed.
+type CubeKeySnapshot struct {
+	unknown bool
+	through int64
+	reasons []struct {
+		After   int64
+		Through int64
+		Reason  string
+	}
+}
+
+func (s CubeKeySnapshot) Status(created int64) string {
+	if s.unknown {
+		return "unknown"
+	}
+	if s.through == 0 || created > s.through {
+		return ""
+	}
+	for _, r := range s.reasons {
+		if created > r.After && created <= r.Through && r.Through <= s.through &&
+			(r.Reason == "revoked" || r.Reason == "disabled") {
+			return r.Reason
+		}
+	}
+	return "invalidated"
+}
+
+// LoadCubeKeySnapshot reads the local replica once per non-empty page.
+func LoadCubeKeySnapshot(ctx context.Context, owner int) CubeKeySnapshot {
+	var s CubeKeySnapshot
+	if !CubeConfigured() {
+		return s
+	}
+	unknown := CubeKeySnapshot{unknown: true}
+	var user User
+	if owner <= 0 || DB.WithContext(ctx).Select("oidc_id").First(&user, owner).Error != nil {
+		return unknown
+	}
+	if user.OidcId == "" {
+		return s
+	}
+	if !cubeSubject.MatchString(user.OidcId) {
+		return unknown
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://localhost/ai/"+user.OidcId, nil)
+	if err != nil {
+		return unknown
+	}
+	req.Header.Set("X-Cube-Key-Status", "1")
+	res, err := cubeHTTP.Do(req)
+	if err != nil {
+		return unknown
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 && res.StatusCode != 201 {
+		return unknown
+	}
+	s.through, err = strconv.ParseInt(res.Header.Get("X-Cube-Revoked-Through"), 10, 64)
+	if err != nil || s.through < 0 {
+		return unknown
+	}
+	if raw := res.Header.Get("X-Cube-Key-Reasons"); raw != "" {
+		if common.Unmarshal([]byte(raw), &s.reasons) != nil {
+			s.reasons = nil
+		}
+	}
+	return s
+}
