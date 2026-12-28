@@ -1,10 +1,8 @@
 # 部署 Cube AI
 
-本页用于手动部署。使用统一工具时，请按[Cube Toolkit 指南](https://github.com/adm-cube-infra/Toolkit/blob/main/docs/ai.md)操作。
-
 ## 使用 GHCR 预构建镜像
 
-Linux AMD64 和 ARM64 共用一个索引。Docker 在拉取时自动选择本机架构。Toolkit RC8 的[镜像锁](https://github.com/adm-cube-infra/Toolkit/blob/v0.1.0-rc.8/images.lock)选用 `v0.1.0-rc.7`，对应 [源码提交](https://github.com/adm-cube-infra/AI/commit/c04ce33110c024d2f3f27ae35179f81bca386eaf)。
+Linux AMD64 和 ARM64 共用一个索引。Docker 在拉取时自动选择本机架构。本文使用镜像版本 `v0.1.0-rc.7`，对应 [源码提交](https://github.com/adm-cube-infra/AI/commit/c04ce33110c024d2f3f27ae35179f81bca386eaf)。
 
 保留第 1 节的业务配置和 bindings。第 2 节完成源码检出后运行下方命令，跳过两种源码构建方式。在“回到 M 启动实例”处继续，保留镜像标签校验。将 Compose 中 ai 服务的 image 改成表内的完整摘要引用。使用摘要时修改 TAG 不会切换镜像。
 
