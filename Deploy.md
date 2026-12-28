@@ -1,6 +1,6 @@
 # 部署 Cube AI
 
-如果已从门户下载 `config.yaml`，按[Cube Toolkit 业务机指南](https://github.com/adm-cube-infra/Toolkit/blob/main/Web.md)部署。以下步骤供手工维护 Compose 的站点使用。
+本页用于手动部署。使用统一工具时，请按[Cube Toolkit 指南](https://github.com/adm-cube-infra/Toolkit/blob/main/docs/ai.md)操作。
 
 ## 使用 GHCR 预构建镜像
 
@@ -256,7 +256,6 @@ bash ../app-proxy "$APP" 3000
 先把入口限制在管理员可访问的网络。打开 `https://应用内网域名/setup`，设置独立恢复管理员和强密码，完成向导。确认站点地址、Cube ID 设置和关闭公开注册。已有数据库内的设置优先于 YAML 初始值。回门户启用实例，授权普通用户，等待策略生效。访问 `/sign-in?via=cube` 应进入仪表盘，验证无权限用户被拒绝。
 
 在后台添加实际模型渠道、可用模型、额度和用户 API Key，使用该 Key 调用 `/v1/models` 并发起一次低成本模型请求。示例按用户对模型调用限流，管理页面不计入。不要把测试密钥留在终端历史。登录异常先检查 `docker compose logs --tail=80 ai`、`systemctl status cube-edge-$SITE`、OIDC 回调地址和证书。更新时在源目录构建新标签，修改 `.env` 中的 TAG，使用 `docker compose up -d --pull never` 重新创建。回滚前确认数据库迁移兼容。
-
 
 ## 实例归属与旧版升级
 

@@ -1,6 +1,6 @@
 # Cube AI
 
-[Cube Toolkit 业务机指南](https://github.com/adm-cube-infra/Toolkit/blob/main/Web.md) · [手工接入](Deploy.md) · [实例配置与限流](docs/cube-config.md)
+[推荐部署 · Cube Toolkit](https://github.com/adm-cube-infra/Toolkit/blob/main/docs/ai.md) · [手动部署](Deploy.md) · [平台文档](https://github.com/adm-cube-infra/Docs) · [进程配置](docs/cube-config.md)
 
 [GHCR 预构建镜像](Deploy.md#使用-ghcr-预构建镜像) 支持 Linux AMD64 和 ARM64，保留源码构建流程。
 
