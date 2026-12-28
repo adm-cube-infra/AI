@@ -1,5 +1,7 @@
 # Cube AI 部署配置
 
+本页介绍 AI 进程读取的配置。门户下载的同名文件用于 [Cube Toolkit 业务机指南](https://github.com/adm-cube-infra/Toolkit/blob/main/Web.md) 中的部署流程，放在 Toolkit 根目录。请勿将接入令牌作为 AI 进程参数。
+
 首次部署将 [config.example.yaml](../config.example.yaml) 复制为进程工作目录中的 `config.yaml`。配置在启动阶段读取，修改后重启进程。未提供该文件时沿用上游启动流程。也可通过环境变量 `CUBE_CONFIG` 指定文件路径，显式指定的文件缺失或解析失败会终止启动。
 
 容器部署可在已有 API 服务的 Compose 配置中加入以下片段。镜像须包含本分支编译的程序。请同时保留原来的数据库卷和服务挂载。

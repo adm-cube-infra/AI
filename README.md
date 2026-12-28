@@ -1,5 +1,7 @@
 # Cube AI
 
+[Cube Toolkit 业务机指南](https://github.com/adm-cube-infra/Toolkit/blob/main/Web.md) · [手工接入](Deploy.md) · [实例配置与限流](docs/cube-config.md)
+
 [GHCR 预构建镜像](Deploy.md#使用-ghcr-预构建镜像) 支持 Linux AMD64 和 ARM64，保留源码构建流程。
 
 Cube 接入支持按实例轮换凭据。使用固定的业务域名，轮换不改变实例 ID。支持 Linux AMD64 和 ARM64，构建时可以指定目标平台。详见[部署和维护指南](Deploy.md)。

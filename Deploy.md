@@ -1,14 +1,16 @@
 # 部署 Cube AI
 
+如果已从门户下载 `config.yaml`，按[Cube Toolkit 业务机指南](https://github.com/adm-cube-infra/Toolkit/blob/main/Web.md)部署。以下步骤供手工维护 Compose 的站点使用。
+
 ## 使用 GHCR 预构建镜像
 
-Linux AMD64 和 ARM64 共用一个索引。Docker 在拉取时自动选择本机架构。发布版本为 `v0.1.0-rc.1`，对应 [源码提交](https://github.com/adm-cube-infra/AI/commit/3fa4f55f43afb23ede12b0b3e5a1ab4feb539074)。
+Linux AMD64 和 ARM64 共用一个索引。Docker 在拉取时自动选择本机架构。Toolkit RC8 的[镜像锁](https://github.com/adm-cube-infra/Toolkit/blob/v0.1.0-rc.8/images.lock)选用 `v0.1.0-rc.7`，对应 [源码提交](https://github.com/adm-cube-infra/AI/commit/c04ce33110c024d2f3f27ae35179f81bca386eaf)。
 
 保留第 1 节的业务配置和 bindings。第 2 节完成源码检出后运行下方命令，跳过两种源码构建方式。在“回到 M 启动实例”处继续，保留镜像标签校验。将 Compose 中 ai 服务的 image 改成表内的完整摘要引用。使用摘要时修改 TAG 不会切换镜像。
 
 | Compose 服务 | 固定镜像 |
 |---|---|
-| ai | `ghcr.io/adm-cube-infra/cube-ai@sha256:eec9ee95e2149563453e4bcf907fa1d682f230bdd33f230ac139e9f2abe64202` |
+| ai | `ghcr.io/adm-cube-infra/cube-ai@sha256:719f8caa6e6f60c0aabe83cf324f003ffa5de158b589aff297e62f918c7f1d34` |
 
 在目标 Docker 主机执行。
 
@@ -16,12 +18,12 @@ Linux AMD64 和 ARM64 共用一个索引。Docker 在拉取时自动选择本机
 set -eu
 unset DOCKER_DEFAULT_PLATFORM
 cd /root/lab
-revision=3fa4f55f43afb23ede12b0b3e5a1ab4feb539074
+revision=c04ce33110c024d2f3f27ae35179f81bca386eaf
 tag=ghcr-${revision}
-image=ghcr.io/adm-cube-infra/cube-ai@sha256:eec9ee95e2149563453e4bcf907fa1d682f230bdd33f230ac139e9f2abe64202
+image=ghcr.io/adm-cube-infra/cube-ai@sha256:719f8caa6e6f60c0aabe83cf324f003ffa5de158b589aff297e62f918c7f1d34
 docker pull "$image"
 test "$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')" = "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')"
-test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = 3fa4f55f43afb23ede12b0b3e5a1ab4feb539074
+test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = c04ce33110c024d2f3f27ae35179f81bca386eaf
 docker tag "$image" "cube-ai:$tag"
 ```
 
@@ -168,7 +170,7 @@ tar cf - new-api target-platform new-api.sha256 Dockerfile.runtime LICENSE NOTIC
 
 ### 回到 M 启动实例
 
-在第一节的原终端继续。若重新连接，先进入 `/root/lab`，执行 `source ./site`、`APP=ai`、`export SITE=$(cat "$APP/site")`，重新读出 revision 和 tag。
+在第一节的原终端继续。若重新连接，先进入 `/root/lab`，执行 `source ./site`、`APP=ai`、`export SITE=$(cat "$APP/site")`，源码构建时从 src/AI 重新读取 revision 和短提交号 tag。使用预构建镜像时，重新执行本文开头的镜像拉取与校验命令，以恢复对应的 revision 和 ghcr 标签。
 
 ```bash
 cd /root/lab
@@ -197,7 +199,7 @@ Path("config.yaml").write_text(yaml.safe_dump(cfg,allow_unicode=True))
 PY
 trust=/etc/ssl/certs/ca-certificates.crt
 if [[ -n ${WEB_IP:-} && $WEB_IP != "$M" ]]; then trust=/etc/cube-edge/$SITE/trust.pem;fi
-printf 'TAG=%s\nSITE=%s\nID=%s\nM=%s\n' "$(git -C ../src/AI rev-parse --short HEAD)" "$SITE" "$ID" "$M" >.env
+printf 'TAG=%s\nSITE=%s\nID=%s\nM=%s\n' "$tag" "$SITE" "$ID" "$M" >.env
 printf 'AI_TRUST=%s\n' "$trust" >>.env
 cat >compose.yaml <<'YAML'
 services:
