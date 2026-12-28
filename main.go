@@ -333,6 +333,7 @@ func InitResources() error {
 	common.InitEnv()
 
 	logger.SetupLogger()
+	go logger.RunRuntimeLogRetention()
 
 	// Initialize model settings
 	ratio_setting.InitRatioSettings()
