@@ -2,13 +2,13 @@
 
 ## 使用 GHCR 预构建镜像
 
-Linux AMD64 和 ARM64 共用一个索引。Docker 在拉取时自动选择本机架构。本文使用镜像版本 `v0.1.0-rc.7`，对应 [源码提交](https://github.com/adm-cube-infra/AI/commit/c04ce33110c024d2f3f27ae35179f81bca386eaf)。
+Linux AMD64 和 ARM64 共用一个索引。Docker 在拉取时自动选择本机架构。本文使用镜像版本 `v0.1.0-rc.11`，对应 [源码提交](https://github.com/adm-cube-infra/AI/commit/f6694d4c5e01a305ee30e8b579a30473793b4a5b)。
 
 保留第 1 节的业务配置和 bindings。第 2 节完成源码检出后运行下方命令，跳过两种源码构建方式。在“回到 M 启动实例”处继续，保留镜像标签校验。将 Compose 中 ai 服务的 image 改成表内的完整摘要引用。使用摘要时修改 TAG 不会切换镜像。
 
 | Compose 服务 | 固定镜像 |
 |---|---|
-| ai | `ghcr.io/adm-cube-infra/cube-ai@sha256:719f8caa6e6f60c0aabe83cf324f003ffa5de158b589aff297e62f918c7f1d34` |
+| ai | `ghcr.io/adm-cube-infra/cube-ai@sha256:dba89f3c09b25db0dc07192c28854555ffc656a1cd5f7809f201ed6c44a500a4` |
 
 在目标 Docker 主机执行。
 
@@ -16,12 +16,12 @@ Linux AMD64 和 ARM64 共用一个索引。Docker 在拉取时自动选择本机
 set -eu
 unset DOCKER_DEFAULT_PLATFORM
 cd /root/lab
-revision=c04ce33110c024d2f3f27ae35179f81bca386eaf
+revision=f6694d4c5e01a305ee30e8b579a30473793b4a5b
 tag=ghcr-${revision}
-image=ghcr.io/adm-cube-infra/cube-ai@sha256:719f8caa6e6f60c0aabe83cf324f003ffa5de158b589aff297e62f918c7f1d34
+image=ghcr.io/adm-cube-infra/cube-ai@sha256:dba89f3c09b25db0dc07192c28854555ffc656a1cd5f7809f201ed6c44a500a4
 docker pull "$image"
 test "$(docker image inspect "$image" --format '{{.Os}}/{{.Architecture}}')" = "$(docker version --format '{{.Server.Os}}/{{.Server.Arch}}')"
-test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = c04ce33110c024d2f3f27ae35179f81bca386eaf
+test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = f6694d4c5e01a305ee30e8b579a30473793b4a5b
 docker tag "$image" "cube-ai:$tag"
 ```
 
