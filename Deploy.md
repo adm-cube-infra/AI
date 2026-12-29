@@ -40,15 +40,15 @@ docker tag "$image" "cube-ai:$tag"
 在门户 **应用管理** 登记独立内网 HTTPS 地址，需要外网时同时填写公网地址。保存后打开 **接入配置**，将整份 JSON 通过受保护渠道保存到 `/root/lab/ai/access.json`，权限 0600。目录用 `install -d -m700 /root/lab/ai` 创建。以下命令在已完成 [Portal 安装](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md) 的 M 上运行。每个实例使用独立目录、域名、端口、凭据和数据卷。不要把密钥写进仓库。
 
 ```bash
-APP=ai PORT=9444
+APP=ai
 
 set -euo pipefail
 cd /root/lab
 source ./site
 umask 077
-# APP 为本次实例目录名，PORT 为本机接收端独占的回环端口
+# APP 为本次实例目录名，接收端自动创建实例专用的 Unix Socket
 mkdir -p "$APP"
-export APP PORT
+export APP
 python3 - <<'PY'
 from pathlib import Path
 import json,os,re,secrets,uuid
@@ -58,7 +58,6 @@ r=d["receiver"]
 kind,=r["clients"]
 assert r["site"]==d["client_id"] and re.fullmatch(kind+"[a-f0-9]{20}",r["site"])
 assert re.fullmatch("[a-z0-9.-]+",d["CUBE_INTERNAL_HOST"])
-r["port"]=int(os.environ["PORT"])
 assert re.fullmatch("[a-f0-9]{64}",d["binding_token"])
 uid=uuid.UUID(d["instance"])
 if uid.int in (0,2**128-1) or str(uid)!=d["instance"]:
@@ -79,13 +78,14 @@ for name,value in {"receiver.json":json.dumps(r),"oidc":d["client_secret"],"slo"
 PY
 export SITE=$(cat "$APP/site") HOST=$(cat "$APP/host")
 if [[ -n ${WEB_IP:-} && $WEB_IP != "$M" ]]; then
-    bash edge/install-receiver "$APP/receiver.json" web.crt web.key
+    bash edge/install-receiver "$APP/receiver.json"
     bash edge/install-web-trust "$SITE" ai-ai-1 ca.crt web.pub "$ID"
 else
-    bash edge/install-receiver "$APP/receiver.json" tls.crt tls.key
+    bash edge/install-receiver "$APP/receiver.json"
 fi
 systemctl is-active "cube-edge-$SITE"
-sed "s/9444/$PORT/g" edge/module.nginx >"/etc/nginx/$APP-module.inc"
+test -S "/run/cube-edge-$SITE/snapshot.sock"
+sed "s/@SITE@/$SITE/g;s/@MGMT@/$M/g" edge/module.nginx >"/etc/nginx/$APP-module.inc"
 cat >>"/etc/nginx/$APP-module.inc" <<NGINX
 location = /internal/cube-bindings {
     allow $M; deny all;
@@ -305,9 +305,18 @@ docker compose up -d --force-recreate --no-deps --pull never bindings
 
 使用隔离账号验证关联、冻结和恢复。核对原数据仍在、旧密码和旧令牌失效。收到超时提示时先查门户审计。若恢复密码回包丢失，按独立账号重置流程重新设置，审计不会保存明文。
 
+### 手工使用 MySQL
+
+AI 和身份关联服务必须连接同一个主库。可选用 MySQL 9.7 LTS，单独创建 UTF-8（utf8mb4）数据库和专用账号，确保该账号可以在本库中执行建表和升级，并从空库或经核验的同实例数据启动。保持 Redis 身份缓存关闭，确保身份关联后原凭据立即失效。
+
+1. 在 AI 配置的 `secret_files` 下增加 `SQL_DSN: /run/secrets/mysql-dsn`，将主机上的密钥文件只读挂到该位置。文件内容为 Go MySQL DSN，例如 `cube_ai:HEX_PASSWORD@tcp(db:3306)/cube_ai?charset=utf8mb4&parseTime=true&loc=UTC`。移除示例中的 `SQLITE_PATH`。
+2. 在关联服务容器设置 `CUBE_AI_SQL_URL_FILE=/run/secrets/mysql-binding`，挂入单独的只读文件，使用同一主库的 SQLAlchemy URL，例如 `mysql+pymysql://cube_ai:HEX_PASSWORD@db:3306/cube_ai?charset=utf8mb4`。使用新版 Portal 中的 `edge/binding-site` 构建关联镜像。无需为关联容器挂载 SQLite 文件。
+3. 替换两处数据库地址、库名、用户名和密码。上述示例使用随机十六进制密码。将两个文件放在受保护的目录，不将密码写入命令行或代码仓库。远程数据库还应按网络环境设置传输保护。先确认 MySQL 就绪，再启动 AI，最后启动身份关联服务。
+4. 首次启动前核对 `SQL_DSN` 没有被宿主环境中的同名变量覆盖。已有 SQLite 站点仅改变连接串不会搬迁数据。切换数据库类型前须停写、备份、离线迁移并核对实例标识和账号数据。不要在空库上重新初始化来代替迁移。
+
 ## 上线后的地址与密钥变更
 
-接收端使用与 Portal 同版的完整 `edge/` 目录。安装器会在 `/etc/cube-edge/<实例 ID>/app-path` 保存接入目录的绝对路径，并安装 `site_keys.py`。保留接入目录的 `access.json`、`site`、`receiver.json` 和凭据文件，目录仅限 root 写入。每个实例单独建目录和 Compose 项目。已有实例升级时，用原监听端口执行本文的 install-receiver 步骤，异机还需重新安装 [Portal 的受限 SSH 接收程序](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md)。
+接收端使用与 Portal 同版的完整 `edge/` 目录。安装器会在 `/etc/cube-edge/<实例 ID>/app-path` 保存接入目录的绝对路径，并安装 `site_keys.py`。保留接入目录的 `access.json`、`site`、`receiver.json` 和凭据文件，目录仅限 root 写入。每个实例单独建目录和 Compose 项目。已有实例升级时，重新执行本文的 install-receiver 步骤并更新 Nginx 的 module 配置后重载，异机还需重新安装 [Portal 的受限 SSH 接收程序](https://github.com/adm-cube-infra/Portal/blob/main/Deploy.md)。
 
 1. 先让应用进入维护并等待策略生效。轮换会重建业务 Web 容器，提前通知使用者。
 2. 在应用管理中点击“轮换接入密钥”。管理端根据实例 ID 分发 OIDC、推送、统一退出和身份关联密钥，台账另有摘要密钥。若显示同步中，检查 `cube-policy`、`cube-cert@*` 和接收端日志。请勿用旧接入配置覆盖更新后的文件。
