@@ -61,6 +61,7 @@ export function AccessTokensCard() {
   const timeFormat = useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
+        timeZone: 'Asia/Shanghai',
         dateStyle: 'medium',
         timeStyle: 'short',
       }),

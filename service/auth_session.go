@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -31,6 +32,8 @@ var (
 )
 
 type LoginSessionView struct {
+	CubePortal   string `json:"cube_portal,omitempty"`
+	cubeLogin    bool
 	SID          string `json:"sid"`
 	Current      bool   `json:"current"`
 	LoginMethod  string `json:"login_method"`
@@ -108,8 +111,8 @@ func createLoginSession(userID int, expectedAuthVersion int64, loginMethod, ip, 
 	if len(cube) == 1 {
 		session.CubeSession = cube[0]
 	}
-	if !model.CubeWebSession(session, "check") {
-		return nil, ErrLoginSessionRevoked
+	if err := checkCubeBrowserSession(session); err != nil {
+		return nil, err
 	}
 	if err := model.CreateUserSession(session); err != nil {
 		return nil, err
@@ -148,6 +151,17 @@ func newLoginSession(userID int, authVersion int64, loginMethod, ip, userAgent s
 	return session, refreshSecret, nil
 }
 
+func checkCubeBrowserSession(session *model.UserSession) error {
+	switch model.CubeSessionStatus(session, "check") {
+	case http.StatusNoContent:
+		return nil
+	case http.StatusUnauthorized:
+		return ErrLoginSessionRevoked
+	default:
+		return errors.New("cube session check unavailable")
+	}
+}
+
 func ValidateLoginSession(identity AuthIdentity) (*model.UserSession, *model.UserBase, error) {
 	session, err := model.GetUserSessionCached(identity.SessionID)
 	if err != nil {
@@ -167,8 +181,8 @@ func ValidateLoginSession(identity AuthIdentity) (*model.UserSession, *model.Use
 	if user.Status != common.UserStatusEnabled || user.AuthVersion != identity.UserAuthVersion {
 		return nil, nil, ErrLoginSessionRevoked
 	}
-	if !model.CubeWebSession(session, "check") {
-		return nil, nil, ErrLoginSessionRevoked
+	if err := checkCubeBrowserSession(session); err != nil {
+		return nil, nil, err
 	}
 	return session, user, nil
 }
@@ -286,8 +300,8 @@ func RefreshLoginSession(rawRefreshToken, expectedSID, ip, userAgent string) (*A
 		_, _ = model.RevokeUserSession(session.UserID, session.SID, "user_security_changed")
 		return nil, nil, ErrLoginSessionRevoked
 	}
-	if !model.CubeWebSession(session, "check") {
-		return nil, nil, ErrLoginSessionRevoked
+	if err := checkCubeBrowserSession(session); err != nil {
+		return nil, nil, err
 	}
 	nextSecret := deriveNextRefreshSecret(sid, secret)
 	rotated, err := model.RotateUserSessionRefresh(session.UserID, sid, hashRefreshSecret(secret), hashRefreshSecret(nextSecret), time.Now().Unix(), RefreshReplayWindow)
@@ -447,9 +461,26 @@ func issueAuthBundle(session *model.UserSession, rawRefreshToken string, current
 	}, nil
 }
 
+// ForBrowser exposes the avatar origin only to the current Cube login.
+func (v LoginSessionView) ForBrowser(host string) LoginSessionView {
+	if !v.cubeLogin || !v.Current {
+		return v
+	}
+	suffix := os.Getenv("CUBE_HOST_SUFFIX")
+	for _, side := range []string{"INTERNAL", "EXTERNAL"} {
+		domain := os.Getenv("CUBE_" + side + "_DOMAIN")
+		if domain != "" && host == common.GetEnvOrDefaultString("CUBE_"+side+"_HOST", "ai"+suffix+"."+domain) {
+			v.CubePortal = "https://portal" + suffix + "." + domain
+			break
+		}
+	}
+	return v
+}
+
 func sessionView(session *model.UserSession, current bool) LoginSessionView {
 	return LoginSessionView{
 		SID:          session.SID,
+		cubeLogin:    session.LoginMethod == "oauth:oidc" && session.CubeSession != "",
 		Current:      current,
 		LoginMethod:  session.LoginMethod,
 		IP:           session.IP,

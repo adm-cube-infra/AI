@@ -45,6 +45,7 @@ import { formatQuotaWithCurrency } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
+import { siteDate, siteDay } from '@/lib/site-time'
 import { cn } from '@/lib/utils'
 
 import { getCheckinStatus, performCheckin } from '../api'
@@ -63,8 +64,8 @@ export function CheckinCalendarCard({
 }: CheckinCalendarCardProps) {
   const { t } = useTranslation()
   const [currentMonth, setCurrentMonth] = useState(() => {
-    const now = new Date()
-    return new Date(now.getFullYear(), now.getMonth(), 1)
+    const now = siteDate()
+    return siteDay(now.getFullYear(), now.getMonth(), 1)
   })
   const [checkinLoading, setCheckinLoading] = useState(false)
   const [turnstileModalVisible, setTurnstileModalVisible] = useState(false)
@@ -116,7 +117,7 @@ export function CheckinCalendarCard({
   }, [checkinData?.stats?.records])
 
   const todayString = useMemo(() => {
-    const d = new Date()
+    const d = siteDate()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   }, [])
 
@@ -176,13 +177,13 @@ export function CheckinCalendarCard({
 
   const handlePrevMonth = () => {
     setCurrentMonth(
-      new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1)
+      siteDay(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1)
     )
   }
 
   const handleNextMonth = () => {
     setCurrentMonth(
-      new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1)
+      siteDay(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1)
     )
   }
 
@@ -190,8 +191,8 @@ export function CheckinCalendarCard({
   const calendarDays = useMemo(() => {
     const year = currentMonth.getFullYear()
     const month = currentMonth.getMonth()
-    const firstDay = new Date(year, month, 1)
-    const lastDay = new Date(year, month + 1, 0)
+    const firstDay = siteDay(year, month, 1)
+    const lastDay = siteDay(year, month + 1, 0)
     const daysInMonth = lastDay.getDate()
     const startDayOfWeek = firstDay.getDay() // 0 = Sunday
 
@@ -199,20 +200,20 @@ export function CheckinCalendarCard({
 
     // Fill leading empty days
     for (let i = 0; i < startDayOfWeek; i++) {
-      const d = new Date(year, month, -startDayOfWeek + i + 1)
+      const d = siteDay(year, month, -startDayOfWeek + i + 1)
       days.push({ date: d, isCurrentMonth: false })
     }
 
     // Fill current month days
     for (let i = 1; i <= daysInMonth; i++) {
-      days.push({ date: new Date(year, month, i), isCurrentMonth: true })
+      days.push({ date: siteDay(year, month, i), isCurrentMonth: true })
     }
 
     // Fill trailing empty days to complete the grid
     const remaining = 7 - (days.length % 7)
     if (remaining < 7) {
       for (let i = 1; i <= remaining; i++) {
-        days.push({ date: new Date(year, month + 1, i), isCurrentMonth: false })
+        days.push({ date: siteDay(year, month + 1, i), isCurrentMonth: false })
       }
     }
 

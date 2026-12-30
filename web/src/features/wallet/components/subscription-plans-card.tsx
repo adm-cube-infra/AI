@@ -472,12 +472,17 @@ export function SubscriptionPlansCard({
                         {endTimeLabel}{' '}
                         {new Date(
                           (subscription?.end_time || 0) * 1000
-                        ).toLocaleString()}
+                        ).toLocaleString(undefined, {
+                          timeZone: 'Asia/Shanghai',
+                        })}
                       </div>
                       {isActive && nextResetTime > 0 && (
                         <div className='text-muted-foreground mt-1'>
                           {t('Next reset')}:{' '}
-                          {new Date(nextResetTime * 1000).toLocaleString()}
+                          {new Date(nextResetTime * 1000).toLocaleString(
+                            undefined,
+                            { timeZone: 'Asia/Shanghai' }
+                          )}
                         </div>
                       )}
                       <div className='text-muted-foreground mt-1'>

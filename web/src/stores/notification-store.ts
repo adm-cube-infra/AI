@@ -19,6 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import { siteDate } from '@/lib/site-time'
+
 interface NotificationState {
   // Last read Notice content signature (full trimmed message)
   lastReadNotice: string
@@ -72,7 +74,7 @@ export const useNotificationStore = create<NotificationState>()(
         const { closedUntilDate } = get()
         if (!closedUntilDate) return false
 
-        const today = new Date().toDateString()
+        const today = siteDate().toDateString()
         return closedUntilDate === today
       },
     }),

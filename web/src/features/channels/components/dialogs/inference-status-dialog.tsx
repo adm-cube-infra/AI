@@ -444,7 +444,9 @@ export function InferenceStatusDialog(props: InferenceStatusDialogProps) {
             </span>
             <span>
               {t('Last updated')}:{' '}
-              {new Date(snapshot.sampled_at).toLocaleString(locale)}
+              {new Date(snapshot.sampled_at).toLocaleString(locale, {
+                timeZone: 'Asia/Shanghai',
+              })}
             </span>
           </div>
           <dl className='grid grid-cols-2 gap-2 text-sm sm:grid-cols-4'>
@@ -532,7 +534,7 @@ export function InferenceStatusDialog(props: InferenceStatusDialogProps) {
                         {value}
                       </dd>
                       {row.details && (
-                        <dd className='text-muted-foreground col-span-2 break-all text-xs'>
+                        <dd className='text-muted-foreground col-span-2 text-xs break-all'>
                           {row.details}
                         </dd>
                       )}

@@ -25,12 +25,13 @@ import { RichContent } from '@/components/rich-content'
 import { Skeleton } from '@/components/ui/skeleton'
 import { isHttpUrl, isLikelyHtml } from '@/lib/content-format'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { siteDate } from '@/lib/site-time'
 
 import { getAboutContent } from './api'
 
 function EmptyAboutState() {
   const { t } = useTranslation()
-  const currentYear = new Date().getFullYear()
+  const currentYear = siteDate().getFullYear()
 
   return (
     <div className='flex min-h-[60vh] items-center justify-center p-8'>

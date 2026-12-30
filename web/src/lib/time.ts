@@ -16,10 +16,11 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import dayjs from '@/lib/dayjs'
 /**
  * Time utility functions for consistent time handling across the application
  */
-import dayjs from '@/lib/dayjs'
+import { siteDate } from '@/lib/site-time'
 
 /**
  * Time granularity type
@@ -38,7 +39,7 @@ export function dateToUnixTimestamp(date: Date): number {
  * Sets time to 00:00:00
  */
 export function toStartOfDay(tsSec: number): number {
-  const d = new Date(tsSec * 1000)
+  const d = siteDate(tsSec * 1000)
   d.setHours(0, 0, 0, 0)
   return Math.floor(d.getTime() / 1000)
 }
@@ -47,8 +48,8 @@ export function toStartOfDay(tsSec: number): number {
  * Get start of day for a Date object
  * Returns new Date with time set to 00:00:00
  */
-export function getStartOfDay(date: Date = new Date()): Date {
-  const d = new Date(date)
+export function getStartOfDay(date: Date = siteDate()): Date {
+  const d = siteDate(date)
   d.setHours(0, 0, 0, 0)
   return d
 }
@@ -57,8 +58,8 @@ export function getStartOfDay(date: Date = new Date()): Date {
  * Get end of day for a Date object
  * Returns new Date with time set to 23:59:59.999
  */
-export function getEndOfDay(date: Date = new Date()): Date {
-  const d = new Date(date)
+export function getEndOfDay(date: Date = siteDate()): Date {
+  const d = siteDate(date)
   d.setHours(23, 59, 59, 999)
   return d
 }
@@ -71,10 +72,10 @@ export function getEndOfDay(date: Date = new Date()): Date {
  */
 export function getNormalizedDateRange(
   days: number,
-  fromDate: Date = new Date()
+  fromDate: Date = siteDate()
 ): { start: Date; end: Date } {
-  const end = new Date(fromDate)
-  const start = new Date(fromDate)
+  const end = siteDate(fromDate)
+  const start = siteDate(fromDate)
   start.setDate(end.getDate() - days)
 
   return {
@@ -89,10 +90,10 @@ export function getNormalizedDateRange(
  */
 export function getRollingDateRange(
   days: number,
-  fromDate: Date = new Date()
+  fromDate: Date = siteDate()
 ): { start: Date; end: Date } {
-  const end = new Date(fromDate)
-  const start = new Date(end.getTime() - days * 24 * 60 * 60 * 1000)
+  const end = siteDate(fromDate)
+  const start = siteDate(end.getTime() - days * 24 * 60 * 60 * 1000)
 
   return { start, end }
 }
@@ -188,13 +189,13 @@ export function addTimeToDate(
   months: number,
   days: number,
   hours: number,
-  baseDate: Date = new Date()
+  baseDate: Date = siteDate()
 ): Date | undefined {
   if (months === 0 && days === 0 && hours === 0) {
     return undefined
   }
 
-  const result = new Date(baseDate)
+  const result = siteDate(baseDate)
   result.setMonth(result.getMonth() + months)
   result.setDate(result.getDate() + days)
   result.setHours(result.getHours() + hours)

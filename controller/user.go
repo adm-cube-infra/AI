@@ -227,7 +227,7 @@ func writeLoginResponse(c *gin.Context, user *model.User, bundle *service.AuthBu
 			"access_token":      bundle.AccessToken,
 			"token_type":        bundle.TokenType,
 			"access_expires_at": bundle.AccessExpiresAt,
-			"session":           bundle.Session,
+			"session":           bundle.Session.ForBrowser(c.Request.Host),
 			"user":              buildSelfUserData(user),
 		},
 	})

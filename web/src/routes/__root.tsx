@@ -35,6 +35,7 @@ import { GeneralError } from '@/features/errors/general-error'
 import { NotFoundError } from '@/features/errors/not-found-error'
 import { getSetupStatus } from '@/features/setup/api'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { getSelf } from '@/lib/api'
 import {
   bootstrapAuthentication,
   clearAuthenticatedClientState,
@@ -47,6 +48,29 @@ import { useAuthStore } from '@/stores/auth-store'
 function RootComponent() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+
+  useEffect(() => {
+    let timer: number | undefined
+    const schedule = (event: Event) => {
+      if (event instanceof PageTransitionEvent && !event.persisted) return
+      window.clearTimeout(timer)
+      if (document.hidden) return
+      timer = window.setTimeout(() => {
+        if (!useAuthStore.getState().auth.session?.cube_portal) return
+        // Use the normal token refresh and 401 handler. Keep transient failures quiet.
+        void getSelf().catch(() => {})
+      }, 100)
+    }
+    window.addEventListener('focus', schedule)
+    window.addEventListener('pageshow', schedule)
+    document.addEventListener('visibilitychange', schedule)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', schedule)
+      window.removeEventListener('pageshow', schedule)
+      document.removeEventListener('visibilitychange', schedule)
+    }
+  }, [])
 
   // Load system configuration (logo, system name, etc.) from backend
   useSystemConfig({ autoLoad: true })

@@ -46,6 +46,7 @@ export function formatReleaseDate(iso: string): string {
   const ts = Date.parse(iso)
   if (!Number.isFinite(ts)) return iso
   return new Date(ts).toLocaleDateString(undefined, {
+    timeZone: 'Asia/Shanghai',
     year: 'numeric',
     month: 'short',
     day: 'numeric',

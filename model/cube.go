@@ -117,10 +117,15 @@ func lookupCubeCredential(ctx context.Context, path, subject string, issued *int
 
 // CubeWebSession is only used with server-side OIDC sessions, never API keys.
 func CubeWebSession(s *UserSession, action string) bool {
+	return CubeSessionStatus(s, action) == http.StatusNoContent
+}
+
+// CubeSessionStatus distinguishes a revoked browser session from an unavailable edge.
+func CubeSessionStatus(s *UserSession, action string) int {
 	if s.LoginMethod != "oauth:oidc" || (!CubeConfigured() && s.CubeSession == "") {
-		return true
+		return http.StatusNoContent
 	}
-	return cubeSessionStatus(s, action) == http.StatusNoContent
+	return cubeSessionStatus(s, action)
 }
 
 func cubeSessionStatus(s *UserSession, action string) int {

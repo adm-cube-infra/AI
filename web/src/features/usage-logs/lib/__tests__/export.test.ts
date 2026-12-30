@@ -25,7 +25,7 @@ import { getLogCsvHeader, getLogCsvRow, toCsvLine } from '../export'
 const consumeLog: UsageLog = {
   id: 1,
   user_id: 7,
-  created_at: new Date(2026, 9, 12, 8, 30, 5).getTime() / 1000,
+  created_at: new Date('2026-10-12T00:30:05Z').getTime() / 1000,
   type: 2,
   content: '',
   username: 'alice',

@@ -43,7 +43,7 @@ func RefreshAuth(c *gin.Context) {
 			"token_type":        bundle.TokenType,
 			"access_expires_at": bundle.AccessExpiresAt,
 			"user":              buildSelfUserData(user),
-			"session":           bundle.Session,
+			"session":           bundle.Session.ForBrowser(c.Request.Host),
 		},
 	})
 }

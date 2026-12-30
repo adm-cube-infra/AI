@@ -45,7 +45,7 @@ import {
   resolveOAuthCallbackMode,
 } from '@/features/auth/lib/oauth-callback-mode'
 import type { LoginResponse } from '@/features/auth/types'
-import { api } from '@/lib/api'
+import { api, isAuthBundle } from '@/lib/api'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
 import {
@@ -244,12 +244,12 @@ function OAuthCallback() {
         if (!active) return
         if (response.data?.success) {
           completedLogin.current = loginKey
-          if (
-            await handleLoginResult(
-              response.data.data,
-              search.redirect ?? consumeOAuthLoginRedirect(state) ?? undefined
-            )
-          ) {
+          const result = response.data.data
+          const signedIn = await handleLoginResult(
+            result,
+            search.redirect ?? consumeOAuthLoginRedirect(state) ?? undefined
+          )
+          if (signedIn && !(isAuthBundle(result) && result.session.cube_portal)) {
             toast.success(i18next.t('Signed in successfully!'))
           }
           return

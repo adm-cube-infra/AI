@@ -216,7 +216,7 @@ it.each([
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        `Last updated: ${new Date(data.sampled_at).toLocaleString(locale)}`,
+        `Last updated: ${new Date(data.sampled_at).toLocaleString(locale, { timeZone: 'Asia/Shanghai' })}`,
         { collapseWhitespace: false }
       )
     ).toBeInTheDocument()

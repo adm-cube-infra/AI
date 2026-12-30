@@ -35,6 +35,7 @@ function formatMessageTime(timestamp?: number): string | undefined {
   }
 
   return new Intl.DateTimeFormat(undefined, {
+    timeZone: 'Asia/Shanghai',
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',

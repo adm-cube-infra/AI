@@ -61,6 +61,7 @@ export interface LoginSession {
   sid: string
   current: boolean
   login_method: string
+  cube_portal?: string
   ip: string
   user_agent: string
   created_at: number

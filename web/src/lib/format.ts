@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import dayjs from '@/lib/dayjs'
+import { parseSiteInput } from '@/lib/site-time'
 
 import {
   formatCurrencyFromUSD,
@@ -295,7 +296,7 @@ export function parseTimestampFromInput(value: string): number {
   if (!value) {
     return -1
   }
-  const date = new Date(value)
+  const date = parseSiteInput(value)
   return Math.floor(date.getTime() / 1000)
 }
 

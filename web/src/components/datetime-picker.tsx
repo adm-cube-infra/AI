@@ -30,6 +30,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import dayjs from '@/lib/dayjs'
+import { siteDate, siteDay } from '@/lib/site-time'
 import { cn } from '@/lib/utils'
 
 const calendarLocales = {
@@ -59,7 +60,7 @@ export function DateTimePicker({
   const placeholderText = placeholder ?? t('Select date')
   const calendarLocale =
     calendarLocales[i18n.language as keyof typeof calendarLocales] ?? enUS
-  const currentYear = new Date().getFullYear()
+  const currentYear = siteDate().getFullYear()
   const [open, setOpen] = React.useState(false)
   const [date, setDate] = React.useState<Date | undefined>(value)
   const [month, setMonth] = React.useState<Date | undefined>(value)
@@ -76,7 +77,7 @@ export function DateTimePicker({
   const handleDateSelect = (selectedDate: Date | undefined) => {
     if (selectedDate) {
       const [hours, minutes, seconds = 0] = time.split(':').map(Number)
-      const newDate = new Date(selectedDate)
+      const newDate = siteDate(selectedDate)
       newDate.setHours(hours, minutes, seconds, 0)
       setDate(newDate)
       setMonth(newDate)
@@ -99,7 +100,7 @@ export function DateTimePicker({
     if (date) {
       // A browser may omit :00 seconds from the value.
       const [hours, minutes, seconds = 0] = newTime.split(':').map(Number)
-      const newDate = new Date(date)
+      const newDate = siteDate(date)
       newDate.setHours(hours, minutes, seconds, 0)
       setDate(newDate)
       onChange?.(newDate)
@@ -139,8 +140,8 @@ export function DateTimePicker({
             captionLayout='dropdown'
             onSelect={handleDateSelect}
             locale={calendarLocale}
-            startMonth={new Date(currentYear - 100, 0)}
-            endMonth={new Date(currentYear + 100, 11)}
+            startMonth={siteDay(currentYear - 100, 0)}
+            endMonth={siteDay(currentYear + 100, 11)}
           />
         </PopoverContent>
       </Popover>

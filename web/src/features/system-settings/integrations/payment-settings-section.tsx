@@ -883,7 +883,7 @@ export function PaymentSettingsSection({
               time: complianceDefaults.confirmedAt
                 ? new Date(
                     complianceDefaults.confirmedAt * 1000
-                  ).toLocaleString()
+                  ).toLocaleString(undefined, { timeZone: 'Asia/Shanghai' })
                 : '-',
               userId: complianceDefaults.confirmedBy || '-',
             })}

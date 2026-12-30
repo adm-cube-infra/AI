@@ -442,3 +442,33 @@ func TestUserAuthVersionInvalidatesExistingSession(t *testing.T) {
 	_, err = CreateLoginSessionAtAuthVersion(user.Id, identity.UserAuthVersion, "2fa", "127.0.0.1", "test-agent")
 	assert.ErrorIs(t, err, ErrLoginSessionRevoked, "a pending 2FA flow must not survive an auth-version change")
 }
+
+func TestCubeAvatarSession(t *testing.T) {
+	t.Setenv("CUBE_INTERNAL_DOMAIN", "lan.example")
+	t.Setenv("CUBE_EXTERNAL_DOMAIN", "wan.example")
+	t.Setenv("CUBE_INTERNAL_HOST", "custom.lan.example")
+	t.Setenv("CUBE_EXTERNAL_HOST", "custom.wan.example")
+	t.Setenv("CUBE_HOST_SUFFIX", "-test")
+	s := &model.UserSession{LoginMethod: "oauth:oidc", CubeSession: "test-session"}
+	view := sessionView(s, true)
+	require.Equal(t, "https://portal-test.lan.example", view.ForBrowser("custom.lan.example").CubePortal)
+	require.Equal(t, "https://portal-test.wan.example", view.ForBrowser("custom.wan.example").CubePortal)
+	require.Empty(t, view.ForBrowser("other.example").CubePortal)
+	require.Empty(t, sessionView(s, false).ForBrowser("custom.lan.example").CubePortal)
+	s.CubeSession = ""
+	require.Empty(t, sessionView(s, true).ForBrowser("custom.lan.example").CubePortal)
+	s.LoginMethod = "password"
+	require.Empty(t, sessionView(s, true).ForBrowser("custom.lan.example").CubePortal)
+}
+
+func TestCubeBrowserSessionCheck(t *testing.T) {
+	t.Setenv("CUBE_INTERNAL_DOMAIN", "example.invalid")
+	session := &model.UserSession{LoginMethod: "password"}
+	require.NoError(t, checkCubeBrowserSession(session))
+	session.LoginMethod = "oauth:oidc"
+	require.ErrorIs(t, checkCubeBrowserSession(session), ErrLoginSessionRevoked)
+	session.CubeSession = "malformed"
+	err := checkCubeBrowserSession(session)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, ErrLoginSessionRevoked)
+}

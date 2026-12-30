@@ -71,6 +71,7 @@ import {
   requireServerSuccess,
   translateServerText,
 } from '@/lib/server-error-message'
+import { siteDate } from '@/lib/site-time'
 import { cn } from '@/lib/utils'
 
 import {
@@ -356,7 +357,7 @@ export function ApiKeysMutateDrawer({
       return
     }
 
-    const now = new Date()
+    const now = siteDate()
     now.setMonth(now.getMonth() + months)
     now.setDate(now.getDate() + days)
     now.setHours(now.getHours() + hours)

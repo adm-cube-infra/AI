@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useThemeCustomization } from '@/context/theme-customization-provider'
 import { getSuccessRateColor } from '@/features/performance-metrics/lib/format'
+import { siteDate } from '@/lib/site-time'
 import { useThemeRadiusPx } from '@/lib/theme-radius'
 import { useChartTheme } from '@/lib/use-chart-theme'
 import { cn } from '@/lib/utils'
@@ -30,7 +31,7 @@ import { VCHART_OPTION } from '@/lib/vchart'
 import type { LatencyTimePoint, UptimeDayPoint } from '../lib/mock-stats'
 
 function formatHourLabel(iso: string): string {
-  const date = new Date(iso)
+  const date = siteDate(Date.parse(iso))
   const hours = date.getHours()
   return `${String(hours).padStart(2, '0')}:00`
 }
@@ -39,12 +40,14 @@ function formatDayLabel(date: string): string {
   const parsed = new Date(date)
   if (date.includes('T')) {
     return parsed.toLocaleString(undefined, {
+      timeZone: 'Asia/Shanghai',
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
     })
   }
   return parsed.toLocaleDateString(undefined, {
+    timeZone: 'Asia/Shanghai',
     month: 'short',
     day: 'numeric',
   })

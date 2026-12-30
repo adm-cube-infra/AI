@@ -18,11 +18,11 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useNavigate } from '@tanstack/react-router'
 import { User, Wallet, LogOut, Settings, ShieldCheck } from 'lucide-react'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SignOutDialog } from '@/components/sign-out-dialog'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -40,11 +40,67 @@ import { useAuthStore } from '@/stores/auth-store'
 
 const avatarFallbackClassName = 'font-semibold text-white'
 
+function useCubeAvatar(portal?: string, subject?: string) {
+  const [image, setImage] = useState<{
+    portal: string
+    subject: string
+    src: string
+  }>()
+  useEffect(() => {
+    if (!portal || !subject) return
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 4000)
+    async function load(origin: string, uid: string) {
+      const response = await fetch(`${origin}/cube-sessions/api/my-avatar`, {
+        method: 'POST',
+        body: uid,
+        credentials: 'include',
+        cache: 'no-store',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+        signal: controller.signal,
+      })
+      if (!response.ok) return
+      const data = await response.text()
+      const size = 112
+      if (controller.signal.aborted || data.length !== size * size * 4) return
+      const rgb = atob(data)
+      if (rgb.length !== size * size * 3) return
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const pixels = ctx.createImageData(size, size)
+      for (let i = 0, j = 0; i < rgb.length; i += 3, j += 4) {
+        pixels.data[j] = rgb.charCodeAt(i)
+        pixels.data[j + 1] = rgb.charCodeAt(i + 1)
+        pixels.data[j + 2] = rgb.charCodeAt(i + 2)
+        pixels.data[j + 3] = 255
+      }
+      ctx.putImageData(pixels, 0, 0)
+      setImage({ portal: origin, subject: uid, src: canvas.toDataURL() })
+    }
+    void load(portal, subject)
+      .catch(() => undefined)
+      .finally(() => clearTimeout(timeout))
+    return () => {
+      clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [portal, subject])
+
+  return image && image.portal === portal && image.subject === subject
+    ? image.src
+    : undefined
+}
+
 export function ProfileDropdown() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [open, setOpen] = useDialogState()
   const user = useAuthStore((state) => state.auth.user)
+  const portal = useAuthStore((state) => state.auth.session?.cube_portal)
+  const avatar = useCubeAvatar(portal, user?.oidc_id)
   const { displayName, roleLabel } = useUserDisplay(user)
   const isSuperAdmin = user?.role === ROLE.SUPER_ADMIN
   const isWalletVisible = useIsSidebarModuleVisible('/wallet')
@@ -63,6 +119,7 @@ export function ProfileDropdown() {
           render={<Button variant='ghost' className='relative size-6 p-0' />}
         >
           <Avatar className='size-6'>
+            {avatar && <AvatarImage src={avatar} alt='' />}
             <AvatarFallback
               className={`${avatarFallbackClassName} text-[11px]`}
               style={avatarFallbackStyle}
@@ -74,6 +131,7 @@ export function ProfileDropdown() {
         <DropdownMenuContent align='end' sideOffset={8} className='w-56'>
           <div className='flex items-center gap-2 px-1.5 py-1.5'>
             <Avatar className='size-8'>
+              {avatar && <AvatarImage src={avatar} alt='' />}
               <AvatarFallback
                 className={`${avatarFallbackClassName} text-xs`}
                 style={avatarFallbackStyle}

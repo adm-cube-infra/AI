@@ -19,6 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 /**
  * Utility functions for usage logs feature
  */
+import { siteDate } from '@/lib/site-time'
+
 import {
   getAllLogs,
   getUserLogs,
@@ -85,10 +87,10 @@ export function isPerCallBilling(modelPrice?: number): boolean {
  * Get default time range (today 00:00:00 to now + 1 hour)
  */
 export function getDefaultTimeRange(): { start: Date; end: Date } {
-  const now = new Date()
-  const start = new Date(now)
+  const now = siteDate()
+  const start = siteDate(now)
   start.setHours(0, 0, 0, 0)
-  const end = new Date(now.getTime() + 3600 * 1000) // +1 hour
+  const end = siteDate(now.getTime() + 3600 * 1000) // +1 hour
 
   return { start, end }
 }

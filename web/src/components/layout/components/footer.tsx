@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { HtmlContent } from '@/components/html-content'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
+import { siteDate } from '@/lib/site-time'
 import { cn } from '@/lib/utils'
 
 interface FooterLink {
@@ -162,7 +163,7 @@ export function Footer(props: FooterProps) {
   const displayLogo = systemLogo || props.logo || '/logo.png'
   const displayName = systemName || props.name || 'New API'
   const isDemoSiteMode = Boolean(demoSiteEnabled)
-  const currentYear = new Date().getFullYear()
+  const currentYear = siteDate().getFullYear()
 
   const fallbackColumns = useMemo<FooterColumnProps[]>(
     () => [

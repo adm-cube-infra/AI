@@ -16,9 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import dayjs from 'dayjs'
+import dayjs, { type ConfigType } from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
+import utc from 'dayjs/plugin/utc'
 
 dayjs.extend(relativeTime)
 
-export default dayjs
+dayjs.extend(utc)
+
+// Keep epoch values unchanged. Only the display clock and calendar use CST.
+function displayTime(value?: ConfigType) {
+  return dayjs.utc(value).utcOffset(480)
+}
+displayTime.unix = (seconds: number) => displayTime(seconds * 1000)
+
+export default displayTime

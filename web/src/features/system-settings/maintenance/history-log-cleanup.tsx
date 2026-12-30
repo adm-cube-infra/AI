@@ -36,6 +36,7 @@ import { Progress } from '@/components/ui/progress'
 import { formatTimestampToDate } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { createServerError } from '@/lib/server-error-message'
+import { siteDate } from '@/lib/site-time'
 
 import {
   getCurrentLogCleanupTask,
@@ -47,7 +48,7 @@ import type { LogCleanupTask } from '../types'
 const HOURS_IN_DAY = 24
 
 const getDateHoursAgo = (hours: number) => {
-  const date = new Date()
+  const date = siteDate()
   date.setHours(date.getHours() - hours)
   return date
 }

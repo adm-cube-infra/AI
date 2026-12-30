@@ -50,6 +50,7 @@ function Calendar({
 
   return (
     <DayPicker
+      timeZone='Asia/Shanghai'
       showOutsideDays={showOutsideDays}
       className={cn(
         'group/calendar bg-background p-2 [--cell-radius:var(--radius-md)] [--cell-size:--spacing(7)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent',
@@ -61,7 +62,10 @@ function Calendar({
       locale={locale}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString(locale?.code, { month: 'short' }),
+          date.toLocaleString(locale?.code, {
+            timeZone: 'Asia/Shanghai',
+            month: 'short',
+          }),
         ...formatters,
       }}
       classNames={{

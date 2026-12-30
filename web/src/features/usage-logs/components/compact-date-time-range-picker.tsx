@@ -28,6 +28,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import dayjs from '@/lib/dayjs'
+import { parseSiteInput } from '@/lib/site-time'
 import { cn } from '@/lib/utils'
 
 interface CompactDateTimeRangePickerProps {
@@ -43,7 +44,7 @@ function toInputValue(date?: Date): string {
 
 function fromInputValue(value: string): Date | undefined {
   if (!value) return undefined
-  const date = new Date(value)
+  const date = parseSiteInput(value)
   return Number.isNaN(date.getTime()) ? undefined : date
 }
 
